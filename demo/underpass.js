@@ -21,7 +21,7 @@ import {
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera, createWind, createLife,
   createLamp, createCollider, createParticles, createWeather, mixRamps, createReflection, shapeOf, formOf, materialOf, OCC_CAST,
 } from './engine/pixelcore.js';
-import { ART_RAMPS, CONC, GLASS, METAL, NEON, towerStage } from './art.js';
+import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE, towerStage } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -62,7 +62,7 @@ const LIT = mixRamps([CONC, METAL, GLASS], [...LIGHT_COLORS, hexToLinear(TUBE[1]
 const LIT_HERO = mixRamps([CLOAK, SHELL, LEGS, RUST], [...LIGHT_COLORS, hexToLinear(TUBE[1])], { fill: 0.1 });
 const RAIN = rampFrom([0x2a3048, 0x4a5878, 0x8090b8, 0xb8c8e8], 4);
 registerPalette('underpass', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, RAIN] }));
-const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: 'underpass', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));
+const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'underpass', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));
 
 // ---- the art --------------------------------------------------------------------------------------------------------
 /** @param {any} ctx @param {string} plane @returns {[any, number]} the layer's px and its z */

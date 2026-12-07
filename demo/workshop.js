@@ -19,7 +19,7 @@ import {
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera, createWind, createLife,
   createLamp, createCollider, createParticles, createAmbience, mixRamps, createReflection, OCC_CAST,
 } from './engine/pixelcore.js';
-import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON } from './art.js';
+import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -49,7 +49,7 @@ const DUST = [0xffe2a4, 0xc8a070];
 const MOTES = { spread: 360, speed: [1.5, 6], life: [2, 4.5], wander: 8, wind: 0, size: [1, 1], colors: DUST,
   alpha: [0, 0.95, 0.95, 0.8, 0], emissive: [0.5, 0.5], blend: 'add' };
 registerPalette('workshop', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, PAPER, ...LIT, ...LIT_HERO] }));
-const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: 'workshop', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));   // a calm wobble: the room's walls are big flat faces, a strong one stains them
+const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'workshop', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));   // a calm wobble: the room's walls are big flat faces, a strong one stains them
 
 // ---- the art ------------------------------------------------------------------------------------------------------
 /** @param {any} ctx @param {string} plane @returns {[any, number]} the layer's px and its z */

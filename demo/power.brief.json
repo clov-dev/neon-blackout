@@ -1,0 +1,192 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  2,
+  1
+ ],
+ "start": [
+  0.05,
+  1
+ ],
+ "planes": [
+  "back"
+ ],
+ "backdrop": false,
+ "shapes": [
+  {
+   "id": "wall",
+   "plane": "back",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "tone": "#2a2536",
+   "form": "relief",
+   "pattern": "courses"
+  },
+  {
+   "id": "ceiling",
+   "plane": "play",
+   "box": [
+    0,
+    0,
+    1,
+    0.2
+   ],
+   "tone": "#1e1b28",
+   "form": "flat",
+   "pattern": "panels",
+   "cast": "slab"
+  },
+  {
+   "id": "floor",
+   "plane": "play",
+   "box": [
+    0,
+    0.84,
+    1,
+    0.16
+   ],
+   "tone": "#2a2834",
+   "form": "flat",
+   "pattern": "tiles",
+   "reflect": 0.4,
+   "gloss": 0.7,
+   "role": "mass",
+   "cast": "slab"
+  },
+  {
+   "id": "plinth",
+   "plane": "play",
+   "box": [
+    0.42,
+    0.75,
+    0.16,
+    0.09
+   ],
+   "tone": "#34303e",
+   "form": "relief",
+   "pattern": "courses",
+   "cast": "slab"
+  },
+  {
+   "id": "endwall",
+   "plane": "play",
+   "box": [
+    0.985,
+    0.2,
+    0.015,
+    0.64
+   ],
+   "tone": "#2a2636",
+   "form": "flat",
+   "cast": "slab"
+  },
+  {
+   "id": "cage_lamp",
+   "plane": "play",
+   "box": [
+    0.49,
+    0.33,
+    0.02,
+    0.03
+   ],
+   "tone": "#b060ff",
+   "form": "flat",
+   "role": "light",
+   "emis": 110,
+   "cast": "none"
+  },
+  {
+   "id": "cab_fore",
+   "plane": "fore",
+   "box": [
+    0.27,
+    0,
+    0.03,
+    1
+   ],
+   "tone": "#100e1a",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 100,
+   "elevation": 60,
+   "behind": false,
+   "color": "#6a6488",
+   "intensity": 0.3
+  },
+  "fill": {
+   "near": 0.44,
+   "far": 0.36
+  },
+  "haze": {
+   "color": "#221e30",
+   "from": 0.4,
+   "to": 0.8
+  },
+  "lamps": [
+   {
+    "x": 0.5,
+    "y": 0.42,
+    "radius": 0.3,
+    "color": "#b060ff",
+    "plane": "play"
+   },
+   {
+    "x": 0.035,
+    "y": 0.4,
+    "radius": 0.14,
+    "color": "#b060ff",
+    "plane": "play"
+   },
+   {
+    "x": 0.93,
+    "y": 0.55,
+    "radius": 0.16,
+    "color": "#ffb040",
+    "plane": "play"
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.84,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "transformer",
+   "box": [
+    0.4,
+    0.4,
+    0.2,
+    0.44
+   ],
+   "shape": "plinth"
+  },
+  {
+   "name": "socket",
+   "box": [
+    0.88,
+    0.5,
+    0.1,
+    0.34
+   ],
+   "shape": "wall"
+  }
+ ]
+}

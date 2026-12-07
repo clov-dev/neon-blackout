@@ -18,6 +18,8 @@ export const GLASS = rampFrom([0x07070e, 0x10121e, 0x1a2032, 0x2a3650], 4);
 export const WARM = rampFrom([0x6a3a14, 0xc07a30, 0xf4b45c, 0xffe2a4], 4);
 export const TEAL = rampFrom([0x0e3a42, 0x24868c, 0x72dcd2, 0xcafaf0], 4);
 export const METAL = rampFrom([0x09090e, 0x16161f, 0x262633, 0x3c3c4c], 4);
+/** every place's grade: a little more exposure than the engine's 1, the same in all of them (one city) */
+export const GRADE = { exposure: 1.12 };
 export const NEON = {
   pink: rampFrom([0x5a0c2c, 0xc0206a, 0xff4c9a, 0xffc4de], 4),
   cyan: rampFrom([0x0a3a4e, 0x18a4cc, 0x5cf0ff, 0xd4ffff], 4),

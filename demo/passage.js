@@ -7,7 +7,7 @@
 // lightboxes, a bench, a bin tipped over. Water does not fall here as rain: it leaks, in thin threads from cracks in
 // the ceiling, into puddles on a floor that still mirrors. The emergency lamps along the wall are dead but one, and
 // that one is dying. Over the power room's door at the far end a violet tube still burns. The light that holds the passage is the exit sign hung from the ceiling halfway along: its glyph
-// was green once and has burnt to the signs' pink. The far end is the steel door of the power room (place 6).
+// was green once and has burnt to the signs' pink. The far end is the steel door of the power room (place 6): walk into it and it opens.
 //
 // Same city, same materials (concrete, dead glass, a wet floor that mirrors, the four sign colours); what is this
 // place's own: its silhouette (a long low tube), its lead colour (the exit sign's pink) and ONE effect: steam that
@@ -19,7 +19,7 @@ import {
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera, createWind, createLife,
   createLamp, createCollider, createParticles, createJet, createPour, mixRamps, createReflection, OCC_CAST,
 } from './engine/pixelcore.js';
-import { ART_RAMPS, CONC, GLASS, METAL, NEON } from './art.js';
+import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -56,7 +56,7 @@ const WATER = rampFrom([0x2a3048, 0x4a5878, 0x8090b8], 3);
 /** steam puffs: albedo the scene lights ([lit, body, shade]) */
 const STEAM = [0xd4d0e0, 0xa29eb4, 0x706c82];
 registerPalette('passage', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, WATER, rampFrom(STEAM.slice().reverse(), 3)] }));
-const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: 'passage', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));
+const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'passage', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));
 
 // ---- the art --------------------------------------------------------------------------------------------------------
 /** @param {any} ctx @param {string} plane @returns {[any, number]} the layer's px and its z */
@@ -237,21 +237,24 @@ function standAt(x) {
 }
 
 /**
- * The underground passage. `back`: the scene its left end leads to (under the overpass).
- * @param {string} back @returns {(app: any, data?: any) => any}
+ * The underground passage. `back`: the scene its left end leads to (under the overpass); `next`: the one behind
+ * the steel door at its right end (the power room).
+ * @param {string} back @param {string} [next] @returns {(app: any, data?: any) => any}
  */
-export function passageScene(back) {
-  return (/** @type {any} */ app) => {
+export function passageScene(back, next) {
+  return (/** @type {any} */ app, /** @type {any} */ data) => {
     const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, wallStage, pipeStage, roomStage, foreStage], view: [W, H], size: B.size, seed: B.seed });
-    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(X(plan.start[0]));
+    const out = !!next && data?.from === next;   // back out of the power room: at its door, facing down the passage
+    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(out ? DOOR - px(50) : X(plan.start[0]));
     const cam = createCamera({ viewW: W, viewH: H, seed });
     /** @type {any} */ const sim = { leaving: false };
     sim.reset = () => {
       sim.world = createMoverWorld(MAP);
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ t, /** @type {any} */ e) => app.events.emit(t, e) });
       sim.dash = createDash(sim.ctl);
-      sim.pilot = createPilot(sim.ctl, [{ to: DOOR - px(30) }]);
-      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
+      sim.pilot = createPilot(sim.ctl, [{ to: DOOR + 8 }]);
+      if (out) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
+      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, out ? -1 : 1);
       sim.wind = createWind({ x: 0, gust: 0, seed });
       ENV.areas.length = 0;
       sim.ps = createParticles({ capacity: 256, seed });
@@ -279,6 +282,9 @@ export function passageScene(back) {
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
       if (!sim.leaving && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'passage' }); }
+      // at the steel door and still walking into it: through, into the power room
+      const into = (demo ? sim.pilot.input : input).axisX() > 0;
+      if (!sim.leaving && next && into && sim.ctl.anim.x >= DOOR - px(40)) { sim.leaving = true; app.switchTo(next, { from: 'passage' }); }
     };
     sim.reset();
     return {

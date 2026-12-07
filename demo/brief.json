@@ -280,31 +280,6 @@
    "pattern": "courses"
   },
   {
-   "id": "fallen_slab",
-   "plane": "mid",
-   "outline": [
-    [
-     0.38,
-     0.44
-    ],
-    [
-     0.4,
-     0.44
-    ],
-    [
-     0.48,
-     0.84
-    ],
-    [
-     0.45,
-     0.86
-    ]
-   ],
-   "tone": "#4a4458",
-   "form": "relief",
-   "pattern": "courses"
-  },
-  {
    "id": "ground",
    "plane": "play",
    "box": [

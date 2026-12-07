@@ -579,44 +579,6 @@
    "tone": 4867160
   },
   {
-   "id": "fallen_slab",
-   "plane": "mid",
-   "role": "mass",
-   "shape": {
-    "outline": [
-     [
-      0.38,
-      0.44
-     ],
-     [
-      0.4,
-      0.44
-     ],
-     [
-      0.48,
-      0.84
-     ],
-     [
-      0.45,
-      0.86
-     ]
-    ]
-   },
-   "form": {
-    "kind": "relief"
-   },
-   "material": {
-    "ramp": "r6",
-    "body": 2,
-    "pattern": {
-     "kind": "courses",
-     "cell": 0.03
-    },
-    "cast": "none"
-   },
-   "tone": 4867160
-  },
-  {
    "id": "ground",
    "plane": "play",
    "role": "mass",

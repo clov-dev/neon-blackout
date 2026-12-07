@@ -26,6 +26,8 @@ Windows에서는 저장소 루트의 `play.cmd`를 더블클릭하세요. 로컬
 |---|---|
 | `demo/plan.json`, `demo/brief.json` | 장면 설계도: 레이어, 형태, 재질, 조명, 반사 (brief → plan으로 생성) |
 | `demo/art.js` | 코드로 그린 아트: 빌딩(창문, 부서진 지붕, 안테나), 네온 간판(추상 글리프) |
+| `demo/scene-art.js` | 거리: 가게 3곳, 고가도로, 전경 기둥, 간판 고정 장치, 소품(자판기, 전봇대, 자전거, 쓰레기) |
+| `demo/hero.js` | 주인공: 망토를 두른 정비 로봇(눈 깜빡임, 떨리는 네온관과 그 빛) |
 | `demo/main.js` | 게임 루프: 플랫포머, 카메라, 네온 조명, 비, 젖은 바닥 반사 |
 | `demo/engine/` | [xikhar/pixelcore](https://github.com/xikhar/pixelcore) 엔진 사본 (MIT), Windows GPU 수정 포함 |
 | `demo/debug.html` | 셰이더 진단 페이지: 프로그램별 링크 시간과 실패 정보 |

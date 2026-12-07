@@ -63,7 +63,7 @@ export function towerStage(S, B, seed) {
         const inFront = (/** @type {number} */ x, /** @type {number} */ y) => (x >= x0 && x < x0 + w - side && y >= roof(x) && y < y1 ? 1 : 0);
         const inSide = (/** @type {number} */ x, /** @type {number} */ y) => (x >= x0 + w - side && x < x0 + w && y >= roof(x) + 2 && y < y1 ? 1 : 0);
         const front = shapeFn(x0, top, w - side, y1 - top, inFront), sideS = shapeFn(x0 + w - side, top, side, y1 - top, inSide);
-        const body = { ramp: CONC, body: 2 + (i % 2), pattern: patternOf('grain', { seed: s }), wear: 0.25, occ: 0, seed: s };
+        const body = { ramp: CONC, body: 2 + (i % 2), pattern: patternOf('grain', { seed: s }), wear: 0.08, occ: 0, seed: s };
         paintSurface(pb, front, formFlat({ origin: [x0, y1] }), body, { z, ztest: false });
         paintSurface(pb, sideS, formPlane({ origin: [x0 + w - side, y1], yaw: -62 }), { ...body, body: 1 }, { z: z + 0.004, ztest: false });
         // windows: dark glass, a few still lit
@@ -74,7 +74,15 @@ export function towerStage(S, B, seed) {
           return lx < ww && ly < wh ? 1 : 0;
         };
         const litOf = (/** @type {number} */ x, /** @type {number} */ y) => { const [a, b] = cell(x, y); return hash2(a, b, s + 5); };
-        const dark = shapeFn(x0, top, w - side, y1 - top, (x, y) => (isWin(x, y) && litOf(x, y) >= 0.05 ? 1 : 0));
+        // the grid breaks: a cell in [.05, .16) is bricked up (wall), one in [.16, .185) is blown out (the black spreads
+        // over its mullions into a wider hole)
+        const blown = (/** @type {number} */ x, /** @type {number} */ y) => {
+          if (!inFront(x, y) || x < x0 + mx - 1 || x >= x0 + w - side - mx + 2 || y < roof(x) + mx - 1 || y > y1 - px(10)) return 0;
+          const [a, b] = cell(x, y), v = hash2(a, b, s + 5);
+          return v >= 0.16 && v < 0.185 ? 1 : 0;
+        };
+        const dark = shapeFn(x0, top, w - side, y1 - top, (x, y) => { const v = litOf(x, y); return isWin(x, y) && v >= 0.16 ? 1 : 0; });
+        paintSurface(pb, shapeFn(x0, top, w - side, y1 - top, blown), formFlat(), { ramp: GLASS, body: 0, occ: 0 }, { z: z - 0.001, ztest: false });
         paintSurface(pb, dark, formFlat({ origin: [x0, y1] }), { ramp: GLASS, body: 1, occ: 0, light: { gloss: 0.5, receive: 0.6 }, seed: s }, { z: z - 0.002, ztest: false });
         const warm = shapeFn(x0, top, w - side, y1 - top, (x, y) => (isWin(x, y) && litOf(x, y) < 0.03 ? 1 : 0));
         const teal = shapeFn(x0, top, w - side, y1 - top, (x, y) => { const v = litOf(x, y); return isWin(x, y) && v >= 0.03 && v < 0.05 ? 1 : 0; });
@@ -109,19 +117,35 @@ function glyph(seed) {
 }
 
 /**
+ * Where a sign's plate sits on its layer: [x0, y0, w, h, cx, cy] px. Shared with scene-art.js (its mounts).
+ * @param {any} s a plan shape @param {{ w: number, h: number }} pb @param {(n: number) => number} px
+ * @param {'vertical' | 'band' | 'ring'} kind @param {number} glyphs
+ */
+export function signBox(s, pb, px, kind, glyphs) {
+  const b = s.shape.box, g = 8, pad = 4;
+  const cx = Math.round((b[0] + b[2] / 2) * pb.w), cy = Math.round((b[1] + b[3] / 2) * pb.h);
+  let w, h;
+  if (kind === 'vertical') { w = g + pad * 2; h = glyphs * (g + 2) - 2 + pad * 2; }
+  else if (kind === 'band') { w = glyphs * (g + 2) - 2 + pad * 2; h = g + pad * 2; }
+  else { w = px(34); h = px(34); }
+  return [cx - (w >> 1), cy - (h >> 1), w, h, cx, cy];
+}
+/** each sign's look, by plan id @type {Record<string, { tube: number[], kind: 'vertical' | 'band' | 'ring', glyphs: number }>} */
+export const SIGN_LOOK = {
+  neon_pink: { tube: NEON.pink, kind: 'vertical', glyphs: 4 },
+  neon_cyan: { tube: NEON.cyan, kind: 'band', glyphs: 4 },
+  neon_amber: { tube: NEON.amber, kind: 'vertical', glyphs: 3 },
+  neon_violet: { tube: NEON.violet, kind: 'ring', glyphs: 0 },
+};
+
+/**
  * The signs: plate + tube, on the plane of their plan shape, at its box (shares of that plane's box).
  * @param {any} S @param {any} B @param {any} plan @param {number} seed
  * @returns {import('./engine/world/bake.js').StageDef}
  */
 export function signStage(S, B, plan, seed) {
   const px = S.px;
-  /** @type {Record<string, { tube: number[], kind: 'vertical' | 'band' | 'ring', glyphs: number }>} */
-  const LOOK = {
-    neon_pink: { tube: NEON.pink, kind: 'vertical', glyphs: 4 },
-    neon_cyan: { tube: NEON.cyan, kind: 'band', glyphs: 4 },
-    neon_amber: { tube: NEON.amber, kind: 'vertical', glyphs: 3 },
-    neon_violet: { tube: NEON.violet, kind: 'ring', glyphs: 0 },
-  };
+  const LOOK = SIGN_LOOK;
   return {
     name: 'art:signs', paint(ctx) {
       for (const s of /** @type {any[]} */ (plan.shapes)) {
@@ -129,14 +153,8 @@ export function signStage(S, B, plan, seed) {
         if (!look) continue;
         const layer = B.layerOf[s.plane], pb = ctx.layers[layer];
         if (!pb) { ctx.warn(`art: no layer for ${s.id}`); continue; }
-        const z = ctx.defs[layer].z - 0.03, b = s.shape.box, sid = seed + s.id.length * 131;
-        const cx = Math.round((b[0] + b[2] / 2) * pb.w), cy = Math.round((b[1] + b[3] / 2) * pb.h);
-        const g = 8, pad = 4;
-        let w, h;
-        if (look.kind === 'vertical') { w = g + pad * 2; h = look.glyphs * (g + 2) - 2 + pad * 2; }
-        else if (look.kind === 'band') { w = look.glyphs * (g + 2) - 2 + pad * 2; h = g + pad * 2; }
-        else { w = px(34); h = px(34); }
-        const x0 = cx - (w >> 1), y0 = cy - (h >> 1);
+        const z = ctx.defs[layer].z - 0.03, sid = seed + s.id.length * 131;
+        const g = 8, pad = 4, [x0, y0, w, h, cx, cy] = signBox(s, pb, px, look.kind, look.glyphs);
         const glyphs = Array.from({ length: Math.max(1, look.glyphs) }, (_, k) => glyph(sid + k * 13));
         /** is (x, y) on the tube? */
         const tube = (/** @type {number} */ x, /** @type {number} */ y) => {

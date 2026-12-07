@@ -34,6 +34,8 @@ import {
   shapeOf, formOf, materialOf, mixRamps, createReflection,
 } from './engine/pixelcore.js';
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './art.js';
+import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage } from './scene-art.js';
+import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
 
@@ -44,26 +46,20 @@ const isSlab = (s) => s.plane === PLAY && s.material?.cast === 'slab' && s.figur
 const B = blockoutScene(plan, { view: [W, H], figures: false });      // light, lamps, regions, start, the palette
 // the blockout paints every plan shape with its form and pattern (paint hooks); art.js draws ART_IDS itself
 const PAINT = { shapeOf, formOf, materialOf, paintSurface };
-const ART = blockoutScene({ ...plan, shapes: plan.shapes.filter((/** @type {any} */ s) => !isSlab(s) && !ART_IDS.has(s.id)) }, { view: [W, H], figures: false, paint: PAINT });
+const ART = blockoutScene({ ...plan, shapes: plan.shapes.filter((/** @type {any} */ s) => !isSlab(s) && !ART_IDS.has(s.id) && !SCENE_IDS.has(s.id)) }, { view: [W, H], figures: false, paint: PAINT });
 const GRID = planGrid(plan, [W, H], { slopes: true });
 const slab = plan.shapes.filter(isSlab).sort((/** @type {any} */ a, /** @type {any} */ b) => b.shape.box?.[2] * b.shape.box?.[3] - a.shape.box?.[2] * a.shape.box?.[3])[0];
 /** the ground's ramp and body step: those of the plan's largest slab */
 const GROUND = (slab && plan.palette.ramps[slab.material.ramp]) || [0x2b313c, 0x454d5a, 0x5f6878, 0x848e9d, 0xa9b3c2];
 const GBODY = Math.min(GROUND.length - 2, Math.max(1, slab?.material.body ?? GROUND.length >> 1));
 
-// PLACEHOLDER hero ramps, dark → light: REPLACE. A value plan even for a stand-in: dark legs, a light top, light skin,
-// the darkest outline, one accent the scene behind does not hold, and hair darker than the skin in a hue of its own:
-// a head in greys is lost against a grey sky, dark or light.
-const SKIN = rampFrom([0x2c1810, 0x6e4030, 0xb07858, 0xdcaa84, 0xf6dcc0], 6);
-const TOP = rampFrom([0x3a4250, 0x6c7684, 0xa4aeba, 0xdfe4ea], 6);
-const LEGS = rampFrom([0x0e1016, 0x232832, 0x3c4452], 5);
-const ACCENT = rampFrom([0x0e3a40, 0x1c8a8c, 0x6fe0c8], 5);
-const HAIR = rampFrom([0x3a100a, 0x9a3418, 0xe0702c], 5);
-// the neon light on concrete and metal: the palette holds the tones each lamp makes of them, or the pools ring
+// the neon light on concrete and metal: the palette holds the tones each lamp makes of them, or the pools ring.
+// The hero's tube is a light too (sick green): the street and the hero's own shell hold its tones.
 const NEON_LIGHTS = Object.values(NEON).map((r) => hexToLinear(r[2]));
 const LIT = mixRamps([CONC, METAL], NEON_LIGHTS, { fill: 0.1 });
+const LIT_HERO = mixRamps([CLOAK, SHELL, CONC, PLY, RUST], [hexToLinear(TUBE[1]), ...NEON_LIGHTS], { fill: 0.1 });
 const RAIN = rampFrom([0x2a3048, 0x4a5878, 0x8090b8], 3);
-registerPalette('plan', buildPalette({ colors: B.colors, ramps: [SKIN, TOP, LEGS, ACCENT, HAIR, ...ART_RAMPS, ...LIT, RAIN] }));
+registerPalette('plan', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, RAIN] }));
 
 // The plan's key, fill and sky, one haze step per plane. areas: where life.areas writes the lamps' spill.
 // env.rim: a cold back light on silhouette edges against the smog (?rim=edge default, plane, off). It runs as its
@@ -94,21 +90,18 @@ const ground = {
     // its bumps. occ 255: the ground is what lamps must not shine through. Bumps under about 0.02 leave the form flat.
     paintSurface(P, body, formRelief({ surface: s, round: px(8), bumps: [[0.02 / S.k, S.len(9)], [0.06 / S.k, S.len(4)]], seed }),
       { ramp: GROUND, body: GBODY, pattern: patternOf('courses', { cell: [px(46), px(7)], seed: seed + 1 }), wear: 0.35, occ: 255, seed: seed + 1, light: { reflect: 0.45, receive: 0.75, gloss: 0.7 } }, { z: Z.SURFACE });
-    // the top two px face UP: the lit edge the hero walks on
-    paintSurface(P, crust, formPlane({ pitch: 60 }), { ramp: GROUND, body: GBODY + 1, occ: 255, light: { reflect: 0.5, receive: 0.7, gloss: 0.8 } }, { z: Z.SURFACE, ztest: false });
+    // the top two px face UP: the lit edge the hero walks on, a full step lighter than the face so feet stand on it
+    paintSurface(P, crust, formPlane({ pitch: 60 }), { ramp: GROUND, body: Math.min(GROUND.length - 1, GBODY + 2), occ: 255, light: { reflect: 0.5, receive: 0.7, gloss: 0.8 } }, { z: Z.SURFACE, ztest: false });
   },
 };
 
 // ---- 2. The hero ------------------------------------------------------------------------------------------------
-// A face is judged from FACE_MIN_H px up and needs 8 px of skin round its eye: this rig has them 2 px above that
-// height. A hero that would come out just under it is drawn AT it.
-const AH = px(26), HERO_H = AH >= 20 && AH < FACE_MIN_H + 2 ? FACE_MIN_H + 2 : AH;
+// The cloaked repair robot (hero.js): no face to read, an eye slit and a tube instead.
+const HERO = createRobotHero({ seed: B.seed });
+const HERO_H = HERO.H;
 /** the side walls stand half the hero's height inside the world: the figure (a stride wider than its body) stays whole in the frame */
 const END = Math.ceil(HERO_H / 2);
 const MAP = createTilemap(GRID, { inset: END });
-const HERO = createHero({ H: HERO_H, skin: SKIN, top: TOP, legs: LEGS, hair: HAIR, brow: LEGS[0], outline: 0x0a0c11, head: 0.32, z: Z.HERO,
-  name: 'hero', face: true, cloth: { joint: 'neck', ramp: ACCENT, n: 6 },
-  ground: (x, y) => MAP.groundBelow(x, y - 2, H) });
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);   // what a replay with nobody at the keys reads
 
 /** the first standing place at or after column x: [x, y of the ground's top] @param {number} x */
@@ -181,7 +174,8 @@ let lifeStats = () => /** @type {any} */ (null);
 
 /** @param {any} app */
 function level(app) {
-  const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), ...ART.stages, signStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
+  const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
+    signStage(S, B, plan, B.seed), signMountStage(S, B, plan, B.seed), pillarStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
   const sim = createSim(app);
   lifeStats = () => sim.life.stats;
   return {
@@ -213,7 +207,7 @@ function level(app) {
         camX: Math.round(sim.cam.x), goal: sim.goal, inset: END, done: sim.done, stuck: sim.stuck, warnings: [...B.warnings, ...sim.life.warnings], lamps: B.lamps.length, regions: B.regions.length, life: { ...sim.life.stats } };
     },
     // role 'hero' turns the face test of the lit-frame check on; state: the checks over a clip are per state
-    boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'hero', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO_H - 2, w: px(16), h: HERO_H + 2 }]; },
+    boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO_H - 2, w: px(16), h: HERO_H + 2 }]; },
   };
 }
 

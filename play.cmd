@@ -21,5 +21,5 @@ if /i "%1"=="demo" set PAGE=index.html?demo=1
 start "neon-blackout server" /min python -m http.server %PORT% --directory "%ROOT%"
 timeout /t 2 /nobreak >nul
 start "" "%CHROME%" --user-data-dir="%TEMP%\neon-blackout-chrome" %FLAGS% --new-window "http://localhost:%PORT%/%PAGE%"
-echo Playing at http://localhost:%PORT%/%PAGE%  (A D or arrows to walk, W, Up or Space to jump)
+echo Playing at http://localhost:%PORT%/%PAGE%  (A D or arrows to walk, W, Up or Space to jump, Shift C or L to dash)
 endlocal

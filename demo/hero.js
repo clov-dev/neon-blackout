@@ -12,7 +12,7 @@
 //
 //   const hero = createRobotHero({ seed });
 //   hero.reset(x, y, facing) · hero.update(dt, ctl.anim, wind.sample) each tick · hero.draw(r) in render
-//   hero.states.state: 'idle' | 'run' | 'air' | 'land' (for checks and traces) · hero.H: its height in px
+//   hero.states.state: 'idle' | 'run' | 'air' | 'land' | 'dash' (for checks and traces) · hero.H: its height in px
 import { liveStyle, rampFrom, hexToLinear, hash2, Z } from './engine/pixelcore.js';
 
 // ---- tones (dark -> light) -----------------------------------------------------------------------------------------
@@ -54,7 +54,7 @@ export function createRobotHero(o = {}) {
   const st = {
     x: 0, y: 0, f: 1, dist: 0, tick: 0, air: false, land: 0, state: 'idle',
     trail: 0, trailV: 0, lift: 0, liftV: 0, hemT: 0, hemL: 0,
-    blinkAt: 0, tubeLv: 100, armY: 0,
+    blinkAt: 0, tubeLv: 100, armY: 0, dash: 0,
   };
   const states = { state: 'idle' };
 
@@ -72,8 +72,11 @@ export function createRobotHero(o = {}) {
   // ---- drawing in local px (facing right), mirrored for the left -----------------------------------------------
   /** @type {any} */ let B = null;
   /** a w x h block at local (lx, ly) */
+  /** the lean: everything above the hips (LEAN_Y) is drawn LEAN px forward (the dash) */
+  let LEAN = 0, LEAN_Y = 0;
   const rect = (/** @type {number} */ lx, /** @type {number} */ ly, /** @type {number} */ w, /** @type {number} */ h, /** @type {number} */ c) => {
     if (w <= 0 || h <= 0) return;
+    if (ly < LEAN_Y) lx += LEAN;
     const x = st.f > 0 ? st.x + lx : st.x - lx - w;
     B.rect(x, st.y + ly, w, h, c);
   };
@@ -110,8 +113,10 @@ export function createRobotHero(o = {}) {
     /**
      * @param {number} dt @param {{ x: number, y: number, vx: number, vy: number, grounded: boolean, facing: number }} a
      * @param {(x: number, y: number, out: Float32Array) => void} [wind]
+     * @param {number} [dash] the dash's progress (dash.js k: 1 at its start, 0 = none)
      */
-    update(dt, a, wind) {
+    update(dt, a, wind, dash = 0) {
+      st.dash = dash;
       st.tick++;
       st.x = Math.round(a.x); st.y = Math.round(a.y);
       if (a.facing) st.f = a.facing < 0 ? -1 : 1;
@@ -119,7 +124,7 @@ export function createRobotHero(o = {}) {
       if (st.air && a.grounded) st.land = 6;
       st.air = !a.grounded;
       if (st.land > 0) st.land--;
-      st.state = st.air ? 'air' : st.land > 0 ? 'land' : Math.abs(a.vx) > 8 ? 'run' : 'idle';
+      st.state = dash > 0 ? 'dash' : st.air ? 'air' : st.land > 0 ? 'land' : Math.abs(a.vx) > 8 ? 'run' : 'idle';
       states.state = st.state;
       // the cloak: it trails behind the motion and the wind, lifts in a fall; a spring, read in whole px every 3 ticks
       let wx = 0;
@@ -128,7 +133,8 @@ export function createRobotHero(o = {}) {
       const tLift = st.air ? Math.max(-1, Math.min(3, a.vy / 70)) : 0;
       st.trailV += ((tTrail - st.trail) * 40 - st.trailV * 9) * dt; st.trail += st.trailV * dt;
       st.liftV += ((tLift - st.lift) * 60 - st.liftV * 10) * dt; st.lift += st.liftV * dt;
-      if (st.tick % 3 === 0) { st.hemT = Math.round(st.trail); st.hemL = Math.round(st.lift); }
+      if (dash > 0) { st.trail = 7; st.trailV = 0; st.lift = 1; st.liftV = 0; st.hemT = 7; st.hemL = 1; }   // the cloak streams out behind
+      else if (st.tick % 3 === 0) { st.hemT = Math.round(st.trail); st.hemL = Math.round(st.lift); }
       if (st.tick >= st.blinkAt + 9) st.blinkAt = nextBlink();
       st.tubeLv = tubeLevel();
     },
@@ -141,7 +147,8 @@ export function createRobotHero(o = {}) {
       // Each leg is a thigh and a shin of LEG px with a knee that bends forward (two-bone reach from the hip).
       /** feet [front x, front y, back x, back y], local px from each hip's x and from the ground */
       let ff = 2, fy = 0, bf = -2, by = 0, bob = 0;
-      if (air) { ff = 3; fy = -4; bf = -2; by = -1; }
+      if (st.dash > 0) { ff = HALF - 1; fy = air ? -2 : 0; bf = -HALF; by = -1; bob = 1; }   // the dash: a long low stride, the back foot pushing off
+      else if (air) { ff = 3; fy = -4; bf = -2; by = -1; }
       else if (st.land > 0) { ff = 3; bf = -3; bob = 1; }
       else if (walk) {
         const p = (Math.floor(((st.dist / CYCLE) % 1) * 8) + 0.5) / 8;
@@ -155,6 +162,7 @@ export function createRobotHero(o = {}) {
         bob = Math.abs(ff) >= HALF - 1 && Math.abs(bf) >= HALF - 1 ? 1 : 0;   // both feet down and spread: the hips sink
       } else bob = st.tick % 80 < 10 ? 1 : 0;                               // idle: a servo settle
       const top = -H + bob, hipY = HIP + bob;
+      LEAN = st.dash > 0 ? 1 : 0; LEAN_Y = hipY;
 
       B.style(S_BODY);
       leg(-1, hipY, -1 + bf, by, LEGS[1], LEGS[2]);

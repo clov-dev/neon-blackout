@@ -21,6 +21,7 @@ import {
 } from './engine/pixelcore.js';
 import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
+import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 // the back wall stands right behind the play plane: a room, not a skyline (the plan gives a far plane depth 1), and
@@ -284,7 +285,7 @@ const HERO = createRobotHero({ seed: B.seed });
 const END = Math.ceil(HERO.H / 2);
 const MAP = createTilemap(GRID, { inset: END });
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
-const WALK = { RUN_MAX: 50 };
+const WALK = { RUN_MAX: 64 };
 /** the lamp's light and where its dust hangs: under the shade, down to the bench */
 const LAMP = { x: X(0.405), y: Math.round(0.47 * H), bench: Math.round(0.6 * H) };
 /** walk through here and the street begins */
@@ -310,6 +311,7 @@ export function workshopScene(next) {
     sim.reset = () => {
       sim.world = createMoverWorld(MAP);
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ t, /** @type {any} */ e) => app.events.emit(t, e) });
+      sim.dash = createDash(sim.ctl);
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
       sim.wind = createWind({ x: 0, gust: 0, seed });
@@ -332,8 +334,8 @@ export function workshopScene(next) {
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
       sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
-      sim.ctl.update(dt, demo ? sim.pilot.input : input);
-      HERO.update(dt, sim.ctl.anim, sim.wind.sample);
+      sim.ctl.update(dt, sim.dash.update(demo ? sim.pilot.input : input, sim.ctl.anim));
+      HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       sim.ps.update(dt, sim.col, sim.wind.sample);

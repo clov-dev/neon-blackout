@@ -36,6 +36,7 @@ import {
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './art.js';
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage } from './scene-art.js';
 import { workshopScene } from './workshop.js';
+import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
@@ -103,8 +104,8 @@ const HERO_H = HERO.H;
 /** the side walls stand half the hero's height inside the world: the figure (a stride wider than its body) stays whole in the frame */
 const END = Math.ceil(HERO_H / 2);
 const MAP = createTilemap(GRID, { inset: END });
-/** the robot walks (hero.js: 12 px steps, about four a second); the engine's default 120 px/s is a sprint */
-const WALK = { RUN_MAX: 50 };
+/** the robot walks (hero.js: 12 px steps, about five a second); the engine's default 120 px/s is a sprint. A burst is the dash (dash.js) */
+const WALK = { RUN_MAX: 64 };
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);   // what a replay with nobody at the keys reads
 
 /** the first standing place at or after column x: [x, y of the ground's top] @param {number} x */
@@ -129,6 +130,7 @@ function createSim(app) {
       sim.world = createMoverWorld(MAP);
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ type, /** @type {any} */ e) => app.events.emit(type, e) });
       // the route: walk to the far end (gaps and low walls are jumped). REPLACE with the level's own steps
+      sim.dash = createDash(sim.ctl);
       sim.pilot = createPilot(sim.ctl, [{ to: goal }], { onEvent: (/** @type {string} */ type) => { if (type === 'stuck') sim.stuck++; } });
       sim.done = false; sim.stuck = 0;
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
@@ -157,10 +159,10 @@ function createSim(app) {
       const { world, ctl, pilot, life, wind } = sim;
       world.update(dt);
       if (demo) pilot.update(dt);
-      ctl.update(dt, demo ? pilot.input : input);
+      ctl.update(dt, sim.dash.update(demo ? pilot.input : input, ctl.anim));
       if (ctl.body.y > GRID.pxH + px(40)) { ctl.body.x = sx - 4; ctl.body.y = sy - 16; }   // fell out of the world: back to the start
       if (ctl.anim.x >= goal) sim.done = true;
-      HERO.update(dt, ctl.anim, wind.sample);                  // the figure reads the controller; it never moves it
+      HERO.update(dt, ctl.anim, wind.sample, sim.dash.k);                  // the figure reads the controller; it never moves it
       life.actor(ctl.body, ctl.anim.vx, ctl.anim.vy);          // the hero parts and bumps things this tick
       life.update(dt, cam);
       sim.ps.update(dt, sim.col, wind.sample);

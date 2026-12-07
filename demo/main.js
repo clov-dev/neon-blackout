@@ -229,7 +229,7 @@ function level(app, data) {
     update(/** @type {number} */ dt) {
       if (!menu) { sim.step(dt, app.input); return; }
       sim.step(dt, IDLE);                                      // the street lives on; nobody walks it
-      if (menu.update(app.input) === 'start') app.switchTo('workshop', {});
+      if (menu.update(app.input) === 'start') app.switchTo('workshop', { fresh: true });   // the tube boots every time from the title
     },
     time(/** @type {number} */ t) {                             // a still or a clip: the state at scene time t, replayed
       sim.reset();
@@ -275,7 +275,31 @@ const KEYS = {
   Escape: ['pause', 'cancel'], Backspace: ['cancel'], KeyP: ['pause'],
 };
 
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a) => level(a, { menu: true }), workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'alley'), alley: alleyScene('underpass', 'passage'), passage: passageScene('alley', 'power'), power: powerScene('passage') }, initial: START,
+/**
+ * A place in play, with the pause card: Esc (or P) holds the place and opens 계속 · 설정 · 메인 메뉴 (menu.js). While
+ * it is open the place does not tick; it is still drawn, dimmed behind the card.
+ * @param {(app: any, data?: any) => any} make
+ */
+const withPause = (make) => (/** @type {any} */ a, /** @type {any} */ data) => {
+  const sc = make(a, data), card = createMenu(a, W, H, { pause: true });
+  let open = false;
+  return Object.assign(Object.defineProperties({}, Object.getOwnPropertyDescriptors(sc)), {
+    camera: sc.camera,
+    update(/** @type {number} */ dt) {
+      if (!open) {
+        if (a.input.pressed('pause')) { open = true; card.reset(); sound.play('guard'); return; }
+        sc.update(dt); return;
+      }
+      const r = card.update(a.input);
+      if (r === 'resume') open = false;
+      else if (r === 'title') { open = false; a.switchTo('menu'); }
+    },
+    drawUi(/** @type {any} */ ui) { sc.drawUi?.(ui); if (open) card.drawUi(ui); },
+    inspect() { return { ...(sc.inspect?.() ?? {}), paused: open }; },
+  });
+};
+
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a) => level(a, { menu: true }), workshop: withPause(workshopScene('street')), street: withPause(level), underpass: withPause(underpassScene('street', 'alley')), alley: withPause(alleyScene('underpass', 'passage')), passage: withPause(passageScene('alley', 'power')), power: withPause(powerScene('passage')) }, initial: START,
   // two layouts, both always on (they share no key): see KEYS
   // W and ↑ do not jump (only 'up', for menus)
   input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });

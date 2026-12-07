@@ -32,6 +32,8 @@ const S_REFL = liveStyle({ z: Z.FRONT - 0.01, occ: 0, emis: 75, emisGI: 0, outli
 const SIGN_LIGHT = { kind: 'point', x: 0, y: 0, z: 40, color: hexToLinear(PINK[2]), intensity: 0.5, radius: 150, soft: true, name: 'title' };
 
 const MAIN = ['시작', '설정'];
+/** the pause card in play (Esc): go on, the same settings, or back to the title */
+const PAUSE = ['계속', '설정', '메인 메뉴'];
 const BUSES = [['전체 소리', 'master'], ['효과음', 'sfx'], ['환경음', 'ambience']];
 const TEXT = 0xe8e2d4, DIM = 0x8a8498, INK = 0x08070c;
 /** the start: the sign buzzes (ticks), goes out, a beat of dark, then the workshop */
@@ -53,15 +55,19 @@ function inkOf(font, text) {
 }
 const LINES = TITLE.map((t) => inkOf(FONT_UI, t));
 
-/** @param {any} app @param {number} W @param {number} H */
-export function createMenu(app, W, H) {
+/**
+ * @param {any} app @param {number} W @param {number} H
+ * @param {{ pause?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title sign
+ */
+export function createMenu(app, W, H, o = {}) {
+  const pause = !!o.pause, TOP = pause ? PAUSE : MAIN;
   let t = 0, page = 'main', sel = 0, going = -1;
   const vol = (/** @type {string} */ b) => (app.audio && typeof app.audio.getVolume === 'function' ? app.audio.getVolume(b) : 1);
   const setVol = (/** @type {string} */ b, /** @type {number} */ v) => { if (app.audio && typeof app.audio.setVolume === 'function') app.audio.setVolume(b, Math.round(Math.min(1, Math.max(0, v)) * 10) / 10); };
-  const items = () => (page === 'main' ? MAIN.length : BUSES.length + 1);
+  const items = () => (page === 'main' ? TOP.length : BUSES.length + 1);
   /** the rows' screen boxes, for the mouse @returns {number[][]} */
   const rows = () => {
-    const n = items(), y0 = page === 'main' ? Math.round(H * 0.75) : Math.round(H * 0.42);   // under the shop sign; settings over a dark card
+    const n = items(), y0 = page === 'main' && !pause ? Math.round(H * 0.75) : Math.round(H * 0.42);   // under the shop sign; settings over a dark card
     return Array.from({ length: n }, (_, i) => [W / 2 - 90, y0 + i * 18 - 3, 180, 17]);
   };
 
@@ -78,7 +84,10 @@ export function createMenu(app, W, H) {
   return {
     get page() { return page; },
     get going() { return going >= 0; },
-    /** @param {any} input @returns {'start' | null} */
+    /** back to the first item of the first page (the pause card opening) */
+    reset() { page = 'main'; sel = 0; },
+    /** @param {any} input @returns {'start' | 'resume' | 'title' | null} start: the title sign is out (menu);
+     *  resume / title: the pause card's 계속 (or Esc) / 메인 메뉴 */
     update(input) {
       t++;
       if (going >= 0) { going++; if (going === 1) sound.play('tube_out'); return going >= CUT + DARK ? 'start' : null; }
@@ -94,7 +103,11 @@ export function createMenu(app, W, H) {
           if (page === 'settings' && hit < BUSES.length) dx = P.x < W / 2 + 40 ? -1 : 1; else ok = true;
         }
       }
-      if (page === 'main') {
+      if (page === 'main' && pause) {
+        if ((ok && sel === 0) || input.pressed('cancel')) { sound.play('guard'); return 'resume'; }
+        if (ok && sel === 1) { page = 'settings'; sel = 0; sound.play('guard'); }
+        if (ok && sel === 2) { sound.play('tube_out'); return 'title'; }
+      } else if (page === 'main') {
         if (ok && sel === 0) going = 0;
         else if (ok && sel === 1) { page = 'settings'; sel = 0; sound.play('guard'); }
       } else {
@@ -162,14 +175,17 @@ export function createMenu(app, W, H) {
           draw(ui, '>', lx, y + 3, { font: FONT_KO, color: PINK[2], outline: INK });
         }
       };
-      if (page === 'main') MAIN.forEach((s, i) => row(s, i));
-      else {
+      if (pause) ui.rect(0, 0, W, H, INK, 0.45);                 // the place, held and dimmed behind the card
+      if (pause || page !== 'main') {
         const [x, y] = R[0];
         ui.rect(x - 6, y - 6, 192, R.length * 18 + 10, INK, 0.72);   // a dark card: the street's signs stay behind it
+      }
+      if (page === 'main') TOP.forEach((s, i) => row(s, i));
+      else {
         BUSES.forEach(([s, b], i) => row(s, i, [`< ${Math.round(vol(b) * 100)}% >`]));
         row('돌아가기', BUSES.length);
       }
-      draw(ui, page === 'main' ? 'ENTER  SPACE  Z' : 'LEFT RIGHT  -  ESC  X', W - 6, 6, { font: FONT_TINY, color: DIM, outline: INK, align: 'right' });
+      draw(ui, page === 'main' ? (pause ? 'ENTER  SPACE  Z  -  ESC' : 'ENTER  SPACE  Z') : 'LEFT RIGHT  -  ESC  X', W - 6, 6, { font: FONT_TINY, color: DIM, outline: INK, align: 'right' });
     },
   };
 }

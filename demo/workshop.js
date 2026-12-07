@@ -327,7 +327,7 @@ export function workshopScene(next) {
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
       if (back) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, back ? -1 : 1);
-      sim.boot = back || demo || booted ? BOOT + TALK : 0;   // the start-up plays on the first entry only
+      sim.boot = back || demo || (booted && !data?.fresh) ? BOOT + TALK : 0;   // the start-up plays on the first entry, and on every 시작 from the title
       sim.heard = sim.boot > 0;   // the message has been played: the machine's light is out
       sim.note = createNote('마지막 작업.\n미완료.', LAMP.x - 50, LAMP.bench - 8, 34);   // the owner's work sheet on the bench, left of the lamp (never over its light)
       booted = true;

@@ -1,6 +1,6 @@
 // @ts-check
 // NEON BLACKOUT — the dash: a short burst along the ground or through the air (the input preset's 'dash' action:
-// Shift, C or L). The engine's platformer has no dash of its own, so this one works from outside it:
+// Shift or C). The engine's platformer has no dash of its own, so this one works from outside it:
 //   - for DASH ticks it raises the controller's feel (top speed, acceleration; no gravity in the air, so an air dash
 //     carries level) and hands the controller an input that holds the dash's direction;
 //   - then the feel goes back and the walk's deceleration brings the body down to a walk;

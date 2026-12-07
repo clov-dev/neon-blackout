@@ -12,7 +12,17 @@
 //
 //   const hero = createRobotHero({ seed });
 //   hero.reset(x, y, facing) · hero.update(dt, ctl.anim, wind.sample) each tick · hero.draw(r) in render
-//   hero.states.state: 'idle' | 'run' | 'air' | 'land' | 'dash' (for checks and traces) · hero.H: its height in px
+//   hero.states.state: 'idle' | 'run' | 'air' | 'land' | 'dash' | 'attack' | 'guard' | 'hurt' | 'out' · hero.H: its height
+//   hero.act: what the fight asks of the figure (combat.js sets it before update):
+//     attack  ticks left of the punch (ATTACK at its start, 0 = none): the free hand, not the tube, shoots out of the
+//             cloak; the tube hand pulls back
+//     guard   crouched, the tube held up in front like a shield, burning brighter (it throws lasers back)
+//     glint   ticks left of the flare when the guard throws something back
+//     energy  the tube's charge 0..1 (the guard spends it): its glow and light sink with it
+//     broken  ticks left of a broken guard (the charge ran out): the tube stutters
+//     hurt    ticks left of the flinch: a lean back, the eye and the tube stutter
+//     out     ticks since the tube went out (0 = it has not): the robot sinks, the eye fades, no light
+//     inv     ticks of grace after a hit (no new hit lands; the tube stutters while it lasts)
 import { liveStyle, rampFrom, hexToLinear, hash2, Z } from './engine/pixelcore.js';
 
 // ---- tones (dark -> light) -----------------------------------------------------------------------------------------
@@ -36,6 +46,8 @@ const TUBE_LIGHT = hexToLinear(TUBE[1]);
 
 /** the hero's height, px (head top to feet) */
 const H = 24;
+/** the punch, in ticks: wind-up to 3, out from 3 to 8, back to ATTACK */
+export const ATTACK = 16;
 /** the walk: hips this far above the feet, a thigh and a shin of LEG px, CYCLE px of travel per two steps, feet
  * reaching HALF px ahead of and behind the hip. 12 px a step at the walk speed in main.js is about four steps a second. */
 const HIP = -8, LEG = 5, CYCLE = 24, HALF = 6;
@@ -54,8 +66,9 @@ export function createRobotHero(o = {}) {
   const st = {
     x: 0, y: 0, f: 1, dist: 0, tick: 0, air: false, land: 0, state: 'idle',
     trail: 0, trailV: 0, lift: 0, liftV: 0, hemT: 0, hemL: 0,
-    blinkAt: 0, tubeLv: 100, armY: 0, dash: 0,
+    blinkAt: 0, tubeLv: 100, armY: 0, dash: 0, moving: false,
   };
+  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, hurt: 0, out: 0, inv: 0 };
   const states = { state: 'idle' };
 
   /** the next blink: 2.5 – 5 s from now, seeded by the tick */
@@ -103,12 +116,13 @@ export function createRobotHero(o = {}) {
   };
 
   const hero = {
-    H, states,
+    H, states, act,
     /** @param {number} x @param {number} y @param {number} [f] */
     reset(x, y, f = 1) {
       st.x = Math.round(x); st.y = Math.round(y); st.f = f < 0 ? -1 : 1; st.dist = 0; st.tick = 0; st.air = false; st.land = 0;
       st.trail = 0; st.trailV = 0; st.lift = 0; st.liftV = 0; st.hemT = 0; st.hemL = 0; st.blinkAt = 150 + Math.floor(hash2(1, 7, seed) * 150);
       st.state = states.state = 'idle';
+      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.hurt = 0; act.out = 0; act.inv = 0;
     },
     /**
      * @param {number} dt @param {{ x: number, y: number, vx: number, vy: number, grounded: boolean, facing: number }} a
@@ -121,10 +135,11 @@ export function createRobotHero(o = {}) {
       st.x = Math.round(a.x); st.y = Math.round(a.y);
       if (a.facing) st.f = a.facing < 0 ? -1 : 1;
       if (a.grounded) st.dist += Math.abs(a.vx) * dt;
+      st.moving = Math.abs(a.vx) > 8;
       if (st.air && a.grounded) st.land = 6;
       st.air = !a.grounded;
       if (st.land > 0) st.land--;
-      st.state = dash > 0 ? 'dash' : st.air ? 'air' : st.land > 0 ? 'land' : Math.abs(a.vx) > 8 ? 'run' : 'idle';
+      st.state = act.out > 0 ? 'out' : act.hurt > 0 ? 'hurt' : act.attack > 0 ? 'attack' : dash > 0 ? 'dash' : st.air ? 'air' : st.land > 0 ? 'land' : act.guard ? 'guard' : Math.abs(a.vx) > 8 ? 'run' : 'idle';
       states.state = st.state;
       // the cloak: it trails behind the motion and the wind, lifts in a fall; a spring, read in whole px every 3 ticks
       let wx = 0;
@@ -136,12 +151,14 @@ export function createRobotHero(o = {}) {
       if (dash > 0) { st.trail = 7; st.trailV = 0; st.lift = 1; st.liftV = 0; st.hemT = 7; st.hemL = 1; }   // the cloak streams out behind
       else if (st.tick % 3 === 0) { st.hemT = Math.round(st.trail); st.hemL = Math.round(st.lift); }
       if (st.tick >= st.blinkAt + 9) st.blinkAt = nextBlink();
-      st.tubeLv = tubeLevel();
+      st.tubeLv = act.out > 0 ? Math.max(0, 40 - act.out * 4) : act.hurt > 0 || (act.inv > 0 && (st.tick >> 3) % 3 === 0) ? (st.tick & 2 ? 30 : 70) : tubeLevel();
+      // the tube's charge (the guard spends it): the glow sinks with it; broken, it stutters
+      if (act.out === 0) st.tubeLv = act.broken > 0 ? (st.tick & 4 ? 22 : 55) : Math.round(35 + (st.tubeLv - 35) * act.energy);
     },
     /** @param {any} r the frame (r.batch; r.addLight when the renderer gives one) */
     draw(r) {
       B = r.batch;
-      const walk = st.state === 'run', air = st.air;
+      const walk = st.state === 'run' || (st.state === 'guard' && st.moving), air = st.air;
       // ---- the legs: a walk cycle driven by distance (CYCLE px = two steps), read in 8 held poses so each foot
       // plants, slides back under the body while it carries it, lifts and swings through: one step at a time.
       // Each leg is a thigh and a shin of LEG px with a knee that bends forward (two-bone reach from the hip).
@@ -161,8 +178,11 @@ export function createRobotHero(o = {}) {
         [ff, fy] = foot(p); [bf, by] = foot(p + 0.5);
         bob = Math.abs(ff) >= HALF - 1 && Math.abs(bf) >= HALF - 1 ? 1 : 0;   // both feet down and spread: the hips sink
       } else bob = st.tick % 80 < 10 ? 1 : 0;                               // idle: a servo settle
+      if (act.guard && !air) { bob += 3; ff = Math.max(ff, 3); bf = Math.min(bf, -3); }   // crouched behind the tube, feet set
+      if (act.out > 0) { const s = Math.min(6, act.out >> 2); bob = s; ff = 3; bf = -3; fy = 0; by = 0; }   // sinking as the light goes
       const top = -H + bob, hipY = HIP + bob;
-      LEAN = st.dash > 0 ? 1 : 0; LEAN_Y = hipY;
+      const punch = ATTACK - act.attack, out = act.attack > 0 && punch >= 3 && punch < 9;
+      LEAN = st.dash > 0 || out ? 1 : act.hurt > 0 ? -1 : 0; LEAN_Y = hipY;
 
       B.style(S_BODY);
       leg(-1, hipY, -1 + bf, by, LEGS[1], LEGS[2]);
@@ -198,22 +218,48 @@ export function createRobotHero(o = {}) {
       rect(hx + 2, top + 3, hw - 2, 2, 0x07070c);
       // the arm and the tube: held low and forward, swinging against the near leg; raised in the air
       const swing = walk ? -Math.round(ff / 3) : 0;
-      const hy = air ? top + 9 : top + 14, hxp = 5 + swing;
-      rect(2, top + 9, 2, 2, SHELL[2]);
-      rect(Math.min(3, hxp - 1), top + 10, 2, Math.max(1, hy - top - 10), SHELL[1]);
-      rect(hxp - 1, hy, 3, 2, SHELL[2]);
-      rect(hxp, hy - 4, 2, 1, SHELL[0]); rect(hxp, hy + 4, 2, 1, SHELL[0]);   // the tube's end caps
+      const guard = act.guard && act.attack === 0 && act.out === 0;
+      const hy = guard ? top + 8 : air ? top + 9 : top + 14, hxp = act.attack > 0 ? 2 : guard ? 8 : 5 + swing;
+      if (guard) {   // the arm straight out at chest height, the tube upright in the fist like a shield
+        rect(2, top + 9, 2, 2, SHELL[2]);
+        rect(3, top + 9, hxp - 3, 2, SHELL[1]);
+        rect(hxp - 1, hy, 3, 2, SHELL[2]);
+        rect(hxp, hy - 5, 2, 1, SHELL[0]); rect(hxp, hy + 5, 2, 1, SHELL[0]);
+      } else {
+        rect(2, top + 9, 2, 2, SHELL[2]);
+        rect(Math.min(3, hxp - 1), top + 10, 2, Math.max(1, hy - top - 10), SHELL[1]);
+        rect(hxp - 1, hy, 3, 2, SHELL[2]);
+        rect(hxp, hy - 4, 2, 1, SHELL[0]); rect(hxp, hy + 4, 2, 1, SHELL[0]);   // the tube's end caps
+      }
+      // the punch: the free arm out of the cloak at chest height, a fist of bare shell (pulled back, out, back again)
+      if (act.attack > 0) {
+        const reach = punch < 3 ? -1 : punch < 9 ? 10 : Math.max(2, 10 - (punch - 8) * 2), ay = top + 10;
+        if (reach > 2) rect(2, ay, reach - 1, 2, SHELL[2]);
+        rect(reach, ay - 1, 3, 3, SHELL[3]);
+        rect(reach, ay + 1, 3, 1, SHELL[1]);
+      }
       // the glowing parts
       const blink = st.tick - st.blinkAt;
-      S_EYE.emis = 108; B.style(S_EYE);
-      if (blink < 0 || blink >= 9) { rect(hx + 3, top + 3, 4, 1, EYE[2]); rect(hx + 7, top + 3, 1, 1, EYE[1]); }
+      S_EYE.emis = act.out > 0 ? Math.max(0, 108 - act.out * 2) : 108; B.style(S_EYE);
+      if (act.out > 50 || (act.hurt > 0 && act.hurt & 4)) { /* the eye goes dark */ }
+      else if (blink < 0 || blink >= 9) { rect(hx + 3, top + 3, 4, 1, EYE[2]); rect(hx + 7, top + 3, 1, 1, EYE[1]); }
       else if (blink >= 6) rect(hx + 4, top + 3, 3, 1, EYE[1]);
-      S_TUBE.emis = st.tubeLv; B.style(S_TUBE);
-      rect(hxp, hy - 3, 2, 7, st.tubeLv > 60 ? TUBE[1] : TUBE[0]);
-      if (st.tubeLv > 60) rect(hxp + (st.f > 0 ? 1 : 0), hy - 2, 1, 5, TUBE[2]);
-      // the tube's light: steady (what swings is its glow, not the light, or the street would boil through the palette)
-      if (typeof r.addLight === 'function') {
+      if (guard) {   // held up, the tube burns steady and bright; a white flare when it throws something back
+        S_TUBE.emis = act.glint > 0 ? 130 : Math.round(62 + 56 * act.energy); B.style(S_TUBE);
+        const lowC = act.energy < 0.35 && act.glint === 0;   // nearly spent: the tube goes to its dim tone
+        rect(hxp, hy - 4, 2, 9, lowC ? TUBE[0] : TUBE[1]);
+        if (!lowC || st.tick & 8) rect(hxp + (st.f > 0 ? 1 : 0), hy - 3, 1, 7, act.glint > 0 ? 0xffffff : lowC ? TUBE[1] : TUBE[2]);
+        if (act.glint > 4) { rect(hxp + 2, hy - 1, 2, 1, TUBE[2]); rect(hxp + 2, hy + 1, 1, 1, TUBE[2]); }
+      } else {
+        S_TUBE.emis = st.tubeLv; B.style(S_TUBE);
+        rect(hxp, hy - 3, 2, 7, st.tubeLv > 60 ? TUBE[1] : TUBE[0]);
+        if (st.tubeLv > 60) rect(hxp + (st.f > 0 ? 1 : 0), hy - 2, 1, 5, TUBE[2]);
+      }
+      // the tube's light: steady (what swings is its glow, not the light, or the street would boil through the palette);
+      // held up as a guard, brighter and wider; out, none
+      if (typeof r.addLight === 'function' && act.out < 12) {
         L.x = st.x + st.f * (hxp + 1); L.y = st.y + hy;
+        L.intensity = act.out > 0 ? 0.32 * (1 - act.out / 12) : act.broken > 0 ? 0.1 : (guard ? (act.glint > 0 ? 0.8 : 0.5) : 0.32) * (act.glint > 0 ? 1 : 0.3 + 0.7 * act.energy); L.radius = guard ? 38 : 30;
         r.addLight(L);
       }
     },

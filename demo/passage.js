@@ -22,6 +22,7 @@ import {
 import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
+import { createCombat } from './combat.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const plan = /** @type {any} */ (pplan);
@@ -268,23 +269,26 @@ export function passageScene(back, next) {
       for (const [k, v] of VALVES.entries()) sim.life.add(createJet({ x: X(v.f), y: PIPES[v.pipe].y + (PIPES[v.pipe].d >> 1), dir: v.dir, len: px(120), idle: 2.4, tell: 0.5, active: 2, offset: v.offset, push: 40, preset: 'steam', colors: STEAM, unit: [1280, 720], seed: seed + 50 + k }));
       const gTop = Math.round(plan.light.mirrors[0].line * GRID.pxH);
       sim.refl = sim.life.add(createReflection({ axis: 'y', line: gTop, x: 0, y: gTop, w: GRID.pxW, h: GRID.pxH - gTop, src: [Z.FRONT, Z.WALL], row: 2, jitter: 1, gap: 0.3, fade: 0.55, stretch: 1.5, seed }));
+      // the fight: two drones down the long passage
+      sim.fight = createCombat({ grid: GRID, hero: HERO, ctl: sim.ctl, dash: sim.dash, ps: sim.ps, seed, walk: WALK.RUN_MAX, demo,
+        drones: [{ x0: X(0.28), x1: X(0.46), y: CEIL + px(34), yMin: CEIL + 16, yMax: FLOOR - 18, floor: FLOOR }, { x0: X(0.62), x1: X(0.86), y: CEIL + px(30), yMin: CEIL + 16, yMax: FLOOR - 18, floor: FLOOR }] });
       cam.setScene({ pxW: GRID.pxW, pxH: GRID.pxH });
       cam.snap(sim.ctl.body);
       sim.leaving = false;
     };
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
-      sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
-      sim.ctl.update(dt, sim.dash.update(demo ? sim.pilot.input : input, sim.ctl.anim));
+      sim.fight.step(dt, demo ? sim.pilot.input : input, cam, (/** @type {any} */ inp) => { sim.world.update(dt); sim.ctl.update(dt, sim.dash.update(inp, sim.ctl.anim)); });
+      if (sim.fight.restart) { sim.reset(); return; }   // the tube went out: the room again, from where the hero came in
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
-      if (!sim.leaving && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'passage' }); }
+      if (!sim.leaving && !sim.fight.locked && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'passage' }); }
       // at the steel door and still walking into it: through, into the power room
       const into = (demo ? sim.pilot.input : input).axisX() > 0;
-      if (!sim.leaving && next && into && sim.ctl.anim.x >= DOOR - px(40)) { sim.leaving = true; app.switchTo(next, { from: 'passage' }); }
+      if (!sim.leaving && !sim.fight.locked && next && into && sim.ctl.anim.x >= DOOR - px(40)) { sim.leaving = true; app.switchTo(next, { from: 'passage' }); }
     };
     sim.reset();
     return {
@@ -295,14 +299,16 @@ export function passageScene(back, next) {
       render(/** @type {any} */ r) {
         sim.life.draw(r.batch, 0, r.camera);
         HERO.draw(r);
+        sim.fight.draw(r);
         sim.life.draw(r.batch, 1);
         sim.refl.light(B.lamps[0].x, B.lamps[0].y, B.lamps[0].color, B.lamps[0].radius);
         sim.ps.drawInto(r.batch, r.fx);
         sim.life.drawFx(r.fx);
         sim.life.lights(r);
+        sim.fight.lights(r);
         sim.life.areas(ENV);
       },
-      inspect() { const A = sim.ctl.anim; return { scene: 'passage', x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), state: A.state, pose: HERO.states.state, ceil: CEIL, floor: FLOOR, door: DOOR, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
+      inspect() { const A = sim.ctl.anim; return { scene: 'passage', ...sim.fight.stats(), x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), state: A.state, pose: HERO.states.state, ceil: CEIL, floor: FLOOR, door: DOOR, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };
   };

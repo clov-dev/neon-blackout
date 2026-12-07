@@ -241,9 +241,22 @@ function level(app, data) {
 const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
 const START = ['street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : 'workshop';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
+/** the keyboard: two layouts that share no key, so both are always on
+ *   left hand on WASD:         A D walk · S guard · Space jump · Shift dash · J punch
+ *   right hand on the arrows:  ← → walk · ↓ guard · Z jump · C dash · X punch */
+const KEYS = {
+  KeyA: ['left'], KeyD: ['right'], KeyW: ['up'], KeyS: ['down'],
+  Space: ['jump', 'confirm'], ShiftLeft: ['dash'], ShiftRight: ['dash'], KeyJ: ['attack'],
+  ArrowLeft: ['left'], ArrowRight: ['right'], ArrowUp: ['up'], ArrowDown: ['down'],
+  KeyZ: ['jump', 'confirm'], KeyC: ['dash'], KeyX: ['attack', 'cancel'],
+  KeyE: ['interact'], Enter: ['confirm', 'interact'], NumpadEnter: ['confirm', 'interact'],
+  Escape: ['pause', 'cancel'], Backspace: ['cancel'], KeyP: ['pause'],
+};
+
 const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'alley'), alley: alleyScene('underpass', 'passage'), passage: passageScene('alley', 'power'), power: powerScene('passage') }, initial: START,
-  // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
-  input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
+  // two layouts, both always on (they share no key): see KEYS
+  // W and ↑ do not jump (only 'up', for menus)
+  input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;
 if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; }   // the kits and the lights, for the checks
 app.start();

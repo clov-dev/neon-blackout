@@ -22,6 +22,7 @@ import {
 import { ART_RAMPS, CONC, GLASS, METAL, NEON, WARM, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
+import { createCombat } from './combat.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const plan = /** @type {any} */ (aplan);
@@ -288,6 +289,9 @@ export function alleyScene(back, next) {
       sim.life.add(createWeather(sim.ps, { kind: 'rain', density: 0.5, colors: [RAIN[1], RAIN[2]], collider: createCollider({ tilemap: createTilemap(GRID, { walls: false }) }) }));
       const gTop = Math.round(plan.light.mirrors[0].line * GRID.pxH);
       sim.refl = sim.life.add(createReflection({ axis: 'y', line: gTop, x: 0, y: gTop, w: GRID.pxW, h: GRID.pxH - gTop, src: [Z.FRONT, Z.WALL], row: 2, jitter: 1, gap: 0.3, fade: 0.55, stretch: 1.5, seed }));
+      // the fight: one drone over the walkway; the stairs bring the hero up to its height
+      sim.fight = createCombat({ grid: GRID, hero: HERO, ctl: sim.ctl, dash: sim.dash, ps: sim.ps, seed, walk: WALK.RUN_MAX, demo,
+        drones: [{ x0: X(0.34), x1: X(0.66), y: WALK_Y - px(46), yMin: 30, yMax: FLOOR - 18, floor: WALK_Y }] });
       cam.setScene({ pxW: GRID.pxW, pxH: GRID.pxH });
       cam.snap(sim.ctl.body);
       sim.tick = 0;
@@ -300,17 +304,17 @@ export function alleyScene(back, next) {
     };
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
       sim.tick++;
-      sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
-      sim.ctl.update(dt, sim.dash.update(demo ? sim.pilot.input : input, sim.ctl.anim));
+      sim.fight.step(dt, demo ? sim.pilot.input : input, cam, (/** @type {any} */ inp) => { sim.world.update(dt); sim.ctl.update(dt, sim.dash.update(inp, sim.ctl.anim)); });
+      if (sim.fight.restart) { sim.reset(); return; }   // the tube went out: the room again, from where the hero came in
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
-      if (!sim.leaving && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'alley' }); }
+      if (!sim.leaving && !sim.fight.locked && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'alley' }); }
       const into = (demo ? sim.pilot.input : input).axisX() > 0;
-      if (!sim.leaving && next && into && sim.ctl.anim.x >= ENDWALL - END - 4) { sim.leaving = true; app.switchTo(next, { from: 'alley' }); }
+      if (!sim.leaving && !sim.fight.locked && next && into && sim.ctl.anim.x >= ENDWALL - END - 4) { sim.leaving = true; app.switchTo(next, { from: 'alley' }); }
     };
     sim.reset();
     return {
@@ -333,15 +337,17 @@ export function alleyScene(back, next) {
           for (const p of CRACKS) r.batch.rect(p[0], p[1], 1, 1, GLASS[0]);
         }
         HERO.draw(r);
+        sim.fight.draw(r);
         sim.life.draw(r.batch, 1);
         sim.refl.light(SCREEN_LIGHT.x, SCREEN_LIGHT.y, B.lamps[0].color, SCREEN_LIGHT.radius);
         sim.ps.drawInto(r.batch, r.fx);
         sim.life.drawFx(r.fx);
         sim.life.lights(r);
+        sim.fight.lights(r);
         if (sc.level > 0) { SCREEN_LIGHT.intensity = 0.25 + sc.level * 0.45; r.addLight(SCREEN_LIGHT); }
         sim.life.areas(ENV);
       },
-      inspect() { const A = sim.ctl.anim; return { scene: 'alley', x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), grounded: !!A.grounded, state: A.state, pose: HERO.states.state, floor: FLOOR, walk: WALK_Y, stairs: ST, endwall: ENDWALL, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
+      inspect() { const A = sim.ctl.anim; return { scene: 'alley', ...sim.fight.stats(), x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), grounded: !!A.grounded, state: A.state, pose: HERO.states.state, floor: FLOOR, walk: WALK_Y, stairs: ST, endwall: ENDWALL, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };
   };

@@ -1,0 +1,217 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  2,
+  1
+ ],
+ "start": [
+  0.07,
+  1
+ ],
+ "planes": [
+  "back"
+ ],
+ "backdrop": false,
+ "shapes": [
+  {
+   "id": "wall",
+   "plane": "back",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "tone": "#2a2536",
+   "form": "relief",
+   "pattern": "courses"
+  },
+  {
+   "id": "ceiling",
+   "plane": "play",
+   "box": [
+    0,
+    0,
+    1,
+    0.1
+   ],
+   "tone": "#1a1724",
+   "form": "flat",
+   "pattern": "panels",
+   "cast": "none"
+  },
+  {
+   "id": "floor",
+   "plane": "play",
+   "box": [
+    0,
+    0.86,
+    1,
+    0.14
+   ],
+   "tone": "#2c2a33",
+   "form": "flat",
+   "pattern": "tiles",
+   "reflect": 0.3,
+   "gloss": 0.6,
+   "role": "mass",
+   "cast": "slab"
+  },
+  {
+   "id": "bench",
+   "plane": "play",
+   "box": [
+    0.17,
+    0.6,
+    0.26,
+    0.26
+   ],
+   "tone": "#3a3040",
+   "form": "relief",
+   "pattern": "boards",
+   "cast": "none"
+  },
+  {
+   "id": "sign_wip",
+   "plane": "play",
+   "box": [
+    0.21,
+    0.42,
+    0.12,
+    0.16
+   ],
+   "tone": "#ff3c8c",
+   "form": "flat",
+   "role": "light",
+   "emis": 100,
+   "cast": "none"
+  },
+  {
+   "id": "door",
+   "plane": "play",
+   "box": [
+    0.86,
+    0.42,
+    0.07,
+    0.44
+   ],
+   "tone": "#24222c",
+   "form": "relief",
+   "pattern": "panels",
+   "cast": "none"
+  },
+  {
+   "id": "shelf",
+   "plane": "play",
+   "box": [
+    0.5,
+    0.3,
+    0.13,
+    0.56
+   ],
+   "tone": "#302a3a",
+   "form": "relief",
+   "pattern": "boards",
+   "cast": "none"
+  },
+  {
+   "id": "post",
+   "plane": "fore",
+   "box": [
+    0.66,
+    0,
+    0.02,
+    1
+   ],
+   "tone": "#0e0c14",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 100,
+   "elevation": 60,
+   "behind": false,
+   "color": "#8a7c9c",
+   "intensity": 0.18
+  },
+  "fill": {
+   "near": 0.26,
+   "far": 0.3
+  },
+  "haze": {
+   "color": "#2a2030",
+   "from": 0.4,
+   "to": 0.8
+  },
+  "lamps": [
+   {
+    "x": 0.405,
+    "y": 0.54,
+    "radius": 0.27,
+    "color": "#ffcf8a",
+    "plane": "play"
+   },
+   {
+    "x": 0.27,
+    "y": 0.57,
+    "radius": 0.1,
+    "color": "#ff3c8c",
+    "plane": "play"
+   },
+   {
+    "x": 0.865,
+    "y": 0.7,
+    "radius": 0.2,
+    "color": "#b060ff",
+    "plane": "play"
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.86,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "bench",
+   "box": [
+    0.17,
+    0.42,
+    0.26,
+    0.44
+   ],
+   "shape": "bench"
+  },
+  {
+   "name": "door",
+   "box": [
+    0.84,
+    0.42,
+    0.1,
+    0.44
+   ],
+   "shape": "door"
+  },
+  {
+   "name": "wall",
+   "box": [
+    0,
+    0.1,
+    1,
+    0.76
+   ],
+   "shape": "wall"
+  }
+ ]
+}

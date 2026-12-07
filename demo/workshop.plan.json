@@ -1,0 +1,437 @@
+{
+ "version": 1,
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  960,
+  270
+ ],
+ "start": [
+  0.07,
+  1
+ ],
+ "seed": 1,
+ "tones": "local",
+ "source": {
+  "kind": "brief"
+ },
+ "palette": {
+  "colors": [
+   920086,
+   1775398,
+   2762038,
+   3749189,
+   4801877,
+   394253,
+   986392,
+   1709860,
+   2433583,
+   3223098,
+   920851,
+   1907491,
+   2894387,
+   3947075,
+   5065556,
+   1445659,
+   2629421,
+   3813440,
+   5063507,
+   6313830,
+   9044026,
+   12779618,
+   16727180,
+   16743610,
+   16758251,
+   657680,
+   1512734,
+   2368044,
+   3289146,
+   4276040,
+   1117208,
+   2103848,
+   3156538,
+   4275019,
+   5393756,
+   197125,
+   460300,
+   920596,
+   1446940,
+   1973284
+  ],
+  "ramps": {
+   "r1": [
+    920086,
+    1775398,
+    2762038,
+    3749189,
+    4801877
+   ],
+   "r2": [
+    394253,
+    986392,
+    1709860,
+    2433583,
+    3223098
+   ],
+   "r3": [
+    920851,
+    1907491,
+    2894387,
+    3947075,
+    5065556
+   ],
+   "r4": [
+    1445659,
+    2629421,
+    3813440,
+    5063507,
+    6313830
+   ],
+   "r5": [
+    9044026,
+    12779618,
+    16727180,
+    16743610,
+    16758251
+   ],
+   "r6": [
+    657680,
+    1512734,
+    2368044,
+    3289146,
+    4276040
+   ],
+   "r7": [
+    1117208,
+    2103848,
+    3156538,
+    4275019,
+    5393756
+   ],
+   "r8": [
+    197125,
+    460300,
+    920596,
+    1446940,
+    1973284
+   ]
+  }
+ },
+ "planes": [
+  {
+   "name": "fore",
+   "depth": -1,
+   "value": [
+    8,
+    24
+   ]
+  },
+  {
+   "name": "play",
+   "depth": 0,
+   "value": [
+    13,
+    75
+   ]
+  },
+  {
+   "name": "back",
+   "depth": 1,
+   "value": [
+    20,
+    36
+   ]
+  }
+ ],
+ "shapes": [
+  {
+   "id": "wall",
+   "plane": "back",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0,
+     1,
+     1
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r1",
+    "body": 2,
+    "pattern": {
+     "kind": "courses",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 2762038
+  },
+  {
+   "id": "ceiling",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0,
+     1,
+     0.1
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r2",
+    "body": 2,
+    "pattern": {
+     "kind": "panels",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 1709860
+  },
+  {
+   "id": "floor",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0,
+     0.86,
+     1,
+     0.14
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r3",
+    "body": 2,
+    "pattern": {
+     "kind": "tiles",
+     "cell": 0.03
+    },
+    "light": {
+     "reflect": 0.3,
+     "gloss": 0.6
+    },
+    "cast": "slab"
+   },
+   "tone": 2894387
+  },
+  {
+   "id": "bench",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.17,
+     0.6,
+     0.26,
+     0.26
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r4",
+    "body": 2,
+    "pattern": {
+     "kind": "boards",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3813440
+  },
+  {
+   "id": "sign_wip",
+   "plane": "play",
+   "role": "light",
+   "shape": {
+    "box": [
+     0.21,
+     0.42,
+     0.12,
+     0.16
+    ]
+   },
+   "form": {
+    "kind": "flat"
+   },
+   "material": {
+    "ramp": "r5",
+    "body": 2,
+    "emis": 100,
+    "cast": "none"
+   },
+   "tone": 16727180
+  },
+  {
+   "id": "door",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.86,
+     0.42,
+     0.07,
+     0.44
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r6",
+    "body": 2,
+    "pattern": {
+     "kind": "panels",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 2368044
+  },
+  {
+   "id": "shelf",
+   "plane": "play",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.5,
+     0.3,
+     0.13,
+     0.56
+    ]
+   },
+   "form": {
+    "kind": "relief"
+   },
+   "material": {
+    "ramp": "r7",
+    "body": 2,
+    "pattern": {
+     "kind": "boards",
+     "cell": 0.03
+    },
+    "cast": "none"
+   },
+   "tone": 3156538
+  },
+  {
+   "id": "post",
+   "plane": "fore",
+   "role": "mass",
+   "shape": {
+    "box": [
+     0.66,
+     0,
+     0.02,
+     1
+    ]
+   },
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   },
+   "material": {
+    "ramp": "r8",
+    "body": 2,
+    "cast": "form"
+   },
+   "tone": 920596
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 100,
+   "elevation": 60,
+   "behind": false,
+   "color": 9075868,
+   "intensity": 0.18
+  },
+  "fill": {
+   "near": 0.26,
+   "far": 0.3
+  },
+  "haze": {
+   "color": 2760752,
+   "from": 0.4,
+   "to": 0.8
+  },
+  "lamps": [
+   {
+    "plane": "play",
+    "color": 16764810,
+    "radius": 0.27,
+    "x": 0.405,
+    "y": 0.54
+   },
+   {
+    "plane": "play",
+    "color": 16727180,
+    "radius": 0.1,
+    "x": 0.27,
+    "y": 0.57
+   },
+   {
+    "plane": "play",
+    "color": 11559167,
+    "radius": 0.2,
+    "x": 0.865,
+    "y": 0.7
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.86,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "bench",
+   "box": [
+    0.17,
+    0.42,
+    0.26,
+    0.44
+   ],
+   "shape": "bench"
+  },
+  {
+   "name": "door",
+   "box": [
+    0.84,
+    0.42,
+    0.1,
+    0.44
+   ],
+   "shape": "door"
+  },
+  {
+   "name": "wall",
+   "box": [
+    0,
+    0.1,
+    1,
+    0.76
+   ],
+   "shape": "wall"
+  }
+ ]
+}

@@ -35,6 +35,7 @@ import {
 } from './engine/pixelcore.js';
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './art.js';
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage } from './scene-art.js';
+import { workshopScene } from './workshop.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
@@ -213,8 +214,10 @@ function level(app) {
   };
 }
 
+/** the game starts in the workshop (place 1); ?scene=street opens the street (place 2) straight away */
+const START = new URLSearchParams(location.search).get('scene') === 'street' ? 'street' : 'workshop';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { level }, initial: 'level',
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level }, initial: START,
   // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
   input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;

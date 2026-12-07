@@ -31,7 +31,7 @@ export const SCENE_IDS = new Set(['shop_a', 'shop_b', 'shop_c', 'overpass', 'pil
 
 // ---- strokes: 1 px lines, sagging wires, as shapes ------------------------------------------------------------
 /** Bresenham from (x0, y0) to (x1, y1) into pts. @param {number[][]} pts */
-function line(pts, x0, y0, x1, y1) {
+export function line(pts, x0, y0, x1, y1) {
   x0 = Math.round(x0); y0 = Math.round(y0); x1 = Math.round(x1); y1 = Math.round(y1);
   const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let e = dx + dy;
@@ -44,7 +44,7 @@ function line(pts, x0, y0, x1, y1) {
   }
 }
 /** a wire hung from (x0, y0) to (x1, y1) that sags `sag` px at its middle @param {number[][]} pts */
-function sag(pts, x0, y0, x1, y1, s) {
+export function sag(pts, x0, y0, x1, y1, s) {
   const n = Math.max(2, Math.ceil(Math.abs(x1 - x0) / 2));
   let px = x0, py = y0;
   for (let i = 1; i <= n; i++) {
@@ -54,18 +54,18 @@ function sag(pts, x0, y0, x1, y1, s) {
   return pts;
 }
 /** the px of a list as a shape @param {number[][]} pts */
-function ptsShape(pts) {
+export function ptsShape(pts) {
   let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
   const on = new Set();
   for (const [x, y] of pts) { on.add(x * 4096 + y); x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
   return shapeFn(x0, y0, x1 - x0 + 1, y1 - y0 + 1, (x, y) => (on.has(x * 4096 + y) ? 1 : 0));
 }
 /** paint a stroke list flat in one ramp step */
-function stroke(pb, pts, ramp, body, z) {
+export function stroke(pb, pts, ramp, body, z) {
   if (pts.length) paintSurface(pb, ptsShape(pts), formFlat(), { ramp, body, occ: 0 }, { z, ztest: false });
 }
 /** rain streaks under a ledge from x0 to x1 at y: seeded 1 px runs a shade darker @param {any} pb */
-function stains(pb, x0, x1, y, len, seed, z, ramp = CONC, body = 1) {
+export function stains(pb, x0, x1, y, len, seed, z, ramp = CONC, body = 1) {
   /** @type {number[][]} */ const pts = [];
   for (let x = x0; x < x1; x++) {
     const h = hash2(x, 3, seed);

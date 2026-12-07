@@ -30,6 +30,7 @@ import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixel
 import { NEON } from './art.js';
 import { SHELL, LEGS, TUBE, EYE, ATTACK } from './hero.js';
 import { sound } from './sound.js';
+import { say } from './speech.js';
 
 const PINK = NEON.pink, PINK_LIGHT = hexToLinear(PINK[2]), GREEN_LIGHT = hexToLinear(TUBE[1]);
 const HOT = [0xffffff, NEON.cyan[NEON.cyan.length - 1], PINK[PINK.length - 1]];
@@ -392,6 +393,7 @@ export function createCombat(o) {
           d.state = 'lesson'; d.t = 0;
           ctl.vx = 0;
           sound.play('notice', A.x, A.y);
+          say('이상 광원. 제거.', { sfx: 'speaker', hold: 2.6 });   // the security speaker: why it attacks
         }
         break;
       case 'notice':   // the "!": the hero stops; the drone comes over to the slumped robot

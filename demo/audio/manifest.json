@@ -134,6 +134,24 @@
       "gain": 0.2,
       "loop": true
     },
+    "tape": {
+      "files": [
+        "tape.wav"
+      ],
+      "gain": 0.5
+    },
+    "speaker": {
+      "files": [
+        "speaker.wav"
+      ],
+      "gain": 0.5
+    },
+    "broadcast": {
+      "files": [
+        "broadcast.wav"
+      ],
+      "gain": 0.45
+    },
     "tube_boot": {
       "files": [
         "tube_boot.wav"
@@ -207,6 +225,9 @@
       "drone_ram",
       "drone_fall",
       "drone_hum",
+      "tape",
+      "speaker",
+      "broadcast",
       "tube_boot"
     ]
   }

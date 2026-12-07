@@ -42,6 +42,7 @@ import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { sound } from './sound.js';
+import { drawUi as drawSubtitle, createCaption, setClock } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
@@ -131,6 +132,9 @@ const EXIT_L = END + 10, EXIT_R = GRID.pxW - END - 10;
  * @param {any} app @param {{ from?: string }} [data] where the hero comes from: 'workshop' (its door, the left end),
  *   'underpass' (the right end, facing left), or nothing (the plan's start)
  */
+/** the shop under the cyan sign still greets whoever passes: once a run */
+let greeted = false;
+
 function createSim(app, data) {
   const from = data?.from, face = from === 'underpass' ? -1 : 1;
   const sx0 = from === 'underpass' ? GRID.pxW - px(44) : from === 'workshop' ? px(46) : B.start[0];
@@ -150,6 +154,8 @@ function createSim(app, data) {
       if (face < 0) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, face);
       sim.leaving = false;
+      const SHOP = B.lamps[1];   // the cyan sign over the middle shop
+      sim.broadcast = createCaption('어서 오세요. 오늘도—', SHOP.x, SHOP.y - px(46));
       // ONE wind and ONE manager for everything alive: add blades, hangers, critters, weather here (life.add)
       sim.wind = createWind({ x: S.len(10), gust: S.len(16), seed });
       ENV.areas.length = 0;
@@ -184,6 +190,8 @@ function createSim(app, data) {
       if (!sim.leaving && ctl.anim.x <= EXIT_L && ctl.anim.vx < 0) { sim.leaving = true; app.switchTo('workshop', { from: 'street' }); }
       if (!sim.leaving && ctl.anim.x >= EXIT_R && ctl.anim.vx > 0) { sim.leaving = true; app.switchTo('underpass', { from: 'street' }); }
       HERO.update(dt, ctl.anim, wind.sample, sim.dash.k);                  // the figure reads the controller; it never moves it
+      if (!greeted && !demo && Math.abs(ctl.anim.x - B.lamps[1].x) < px(80)) { greeted = true; sim.broadcast.play(); sound.play('broadcast', B.lamps[1].x, B.lamps[1].y); }
+      sim.broadcast.update();
       life.actor(ctl.body, ctl.anim.vx, ctl.anim.vy);          // the hero parts and bumps things this tick
       life.update(dt, cam);
       sim.ps.update(dt, sim.col, wind.sample);
@@ -221,6 +229,7 @@ function level(app, data) {
     render(/** @type {any} */ r) {
       sim.life.draw(r.batch, 0, r.camera);                     // kits behind the hero
       HERO.draw(r);
+      sim.broadcast.draw(r.batch);
       sim.life.draw(r.batch, 1);                               // kits in front
       for (const l of B.lamps) if (l.layer === B.layerOf[PLAY]) sim.refl.light(l.x, l.y, l.color, l.radius);
       sim.ps.drawInto(r.batch, r.fx);
@@ -228,6 +237,7 @@ function level(app, data) {
       sim.life.lights(r);                                      // the lamps (the nearest ten lit a frame)
       sim.life.areas(ENV);                                     // their spill on the planes behind
     },
+    drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
     // __px.state() merges inspect(): what node-run.mjs --trace prints and what a test asserts
     inspect() {
       const A = sim.ctl.anim;
@@ -261,6 +271,7 @@ const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes:
   input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });
 // the sound effects (demo/audio, synthesized by tools/make-sfx.mjs): every module plays through sound.js
 sound.connect(app.audio);
+setClock(() => app.tick * STEP);   // subtitles run on the game clock
 app.events.on('jump', (/** @type {any} */ e) => sound.play('jump', e.x, e.y));
 app.events.on('land', (/** @type {any} */ e) => sound.play('land', e.x, e.y, e.hard ? 1.3 : Math.min(1, 0.4 + (e.fall ?? 0) / 60)));
 const page = /** @type {any} */ (globalThis).__px;

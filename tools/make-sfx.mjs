@@ -243,6 +243,37 @@ const S = {
       lowpass(b, 900);
     }, 2, 0.5);
   } },
+  // the owner's recording: the answering machine's heavy click, tape hiss, a garbled low warble where a voice was
+  tape: { gain: 0.5, make() {
+    reseed(31); const b = buf(2.2);
+    body(b, 0, 220, 80, 0.06, 0.8);
+    noise(b, 'bp', 0.05, 2.0, k_(2400), 1.2, (u) => 0.08 * Math.min(1, u * 20) * (1 - Math.pow(u, 6)));
+    osc(b, 'saw', 0.25, 1.6, (u, t) => 140 + 60 * Math.sin(t * 2 * Math.PI * 3.1) + 40 * Math.sin(t * 2 * Math.PI * 7.3), (u, t) => 0.3 * (Math.sin(t * 2 * Math.PI * 4.2) > -0.3 ? 1 : 0.1) * (1 - Math.pow(u, 4)));
+    body(b, 2.0, 200, 80, 0.06, 0.6);
+    return verb(lowpass(b, 1400), 0.15, 0.7);
+  } },
+  // the security speaker: two flat warning tones through a cheap horn, a crackle
+  speaker: { gain: 0.5, make() {
+    reseed(32); const b = buf(1.0);
+    osc(b, 'square', 0, 0.22, k_(392), sc(0.3, env.flat(0.1)));
+    osc(b, 'square', 0.28, 0.32, k_(311), sc(0.3, env.ar(0.05, 3)));
+    noise(b, 'bp', 0, 0.7, k_(1500), 1, (u) => 0.08 * (rnd() < 0.1 ? 1 : 0.2));
+    const out = new Float32Array(b.length); let lo = 0, hi = 0;   // the horn: a band between 300 and 1800 Hz
+    for (let i = 0; i < b.length; i++) { lo += 0.4 * (b[i] - lo); hi += 0.08 * (lo - hi); out[i] = lo - hi; }
+    return verb(drive(out, 2), 0.3, 1.2);
+  } },
+  // the shop's broadcast: a door chime through a small speaker, cut off with a crackle
+  broadcast: { gain: 0.45, make() {
+    reseed(33); const b = buf(1.4);
+    osc(b, 'sine', 0, 0.5, k_(659), sc(0.4, env.ar(0.02, 3)));
+    osc(b, 'sine', 0.25, 0.6, k_(523), sc(0.4, env.ar(0.02, 3)));
+    noise(b, 'bp', 0.05, 1.0, k_(2000), 1.2, k_(0.04));
+    noise(b, 'hp', 1.05, 0.12, k_(2500), 0.8, (u) => 0.5 * (rnd() < 0.4 ? 1 : 0));
+    for (let i = Math.round(1.17 * SR); i < b.length; i++) b[i] = 0;
+    const out = new Float32Array(b.length); let lo = 0, hi = 0;
+    for (let i = 0; i < b.length; i++) { lo += 0.35 * (b[i] - lo); hi += 0.06 * (lo - hi); out[i] = lo - hi; }
+    return verb(out, 0.25, 1);
+  } },
   // the tube starting up in the workshop: heavy starter clicks with a buzz between, then the hum settling in
   tube_boot: { gain: 0.55, make() {
     reseed(30); const b = buf(2.8);

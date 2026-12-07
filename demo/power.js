@@ -21,6 +21,7 @@ import {
 import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE, WARM } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { sound } from './sound.js';
+import { drawUi as drawSubtitle, createNote } from './speech.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -307,11 +308,13 @@ export function powerScene(back) {
         sim.next = 70 + Math.floor(hash2(sim.k, 3, seed) * 150);
       }
     };
+    sim.tag = createNote('여기까지.', SOCKET.x + px(18), SOCKET.y - px(16), 44);   // the owner's tag on the socket
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
       sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
       sim.ctl.update(dt, sim.dash.update(demo ? sim.pilot.input : input, sim.ctl.anim));
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
+      sim.tag.update(sim.ctl.anim.x);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       sparks();
@@ -328,6 +331,7 @@ export function powerScene(back) {
       render(/** @type {any} */ r) {
         sim.life.draw(r.batch, 0, r.camera);
         HERO.draw(r);
+        sim.tag.draw(r.batch);
         sim.life.draw(r.batch, 1);
         sim.refl.light(B.lamps[0].x, B.lamps[0].y, B.lamps[0].color, B.lamps[0].radius);
         sim.ps.drawInto(r.batch, r.fx);
@@ -336,6 +340,7 @@ export function powerScene(back) {
         if (sim.flash > 0) { const s = SPARKS[sim.src]; r.addLight({ x: s.x, y: s.y, color: SPARK_LIGHT, intensity: 0.5 + sim.flash * 0.15, radius: px(70), kind: 'point', soft: true }); }
         sim.life.areas(ENV);
       },
+      drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
       inspect() { const A = sim.ctl.anim; return { scene: 'power', x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), grounded: !!A.grounded, state: A.state, pose: HERO.states.state, ceil: CEIL, floor: FLOOR, plinth: PLINTH.top, endwall: ENDWALL, sparks: sim.ps.count, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };

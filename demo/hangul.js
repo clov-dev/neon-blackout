@@ -1,0 +1,114 @@
+// @ts-check
+// NEON BLACKOUT — a Hangul pixel font for the few words the world says (subtitles, notes, the menu). The engine's
+// fonts (engine/ui/font.js) are Latin only. Each syllable is a 12 × 12 cell of 1-bit pixels written here as hex
+// rows (3 hex digits = 12 px, left bit first), traced once from a 12 px bitmap face: no font file, no image.
+// Only the syllables the game uses are here; a missing one draws as an empty box (add it to G below).
+//
+//   FONT_KO                 a Font for engine/ui/font.js draw(ui, text, x, y, { font: FONT_KO, ... })
+//   measureKo(text)         px width of one line
+//   stampKo(B, text, x, y, color, clip?)   draw into a live batch (scene px) through B.rect; clip = [x0, y0, x1, y1]
+
+/** syllable → 12 rows of 12 px as hex */
+const G = {
+  이: '004384444444444444444444384004004000', 불: '2043fc2043fc7fe0203fc0043fc2003fc000', 만: '7c44444444474447c40040042002003fc000',
+  은: '1f82042041f80000007fe0002002003fc000', 꺼: '0047e412412413c224244444084004004000', 지: '0047f4084084084144144224414004004000',
+  않: '38444444744438400401027e2182243d8000', 게: '0147940940940f4114114214414014004000', 해: '324024fe402433c4a44a44a4324024004000',
+  마: '0047c44444444444474444447c4004004000', 막: '7c44444474447c40040003fc004004004000', 작: '7f40840871442244140003fc004004004000',
+  업: '38444447c4443840040002043fc2043fc000', 미: '0047c44444444444444444447c4004004000', 완: '1c42242241c70840847f40042002003fc000',
+  료: '0003fc0043fc2002003fc0900907fe000000', 어: '00438444444447c444444444384004004000', 서: '00410410410413c284284444824004004000',
+  오: '0001f82042042041f80200200207fe000000', 세: '0142142142142f4214514514894014004000', 요: '0001f82042042041f80900900907fe000000',
+  늘: '2002003fc0007fe0003fc0043fc2003fc000', 도: '0003fc2002002003fc0200200207fe000000', 상: '0840840841472244140001f82042041f8000',
+  광: '7e40241241471047f40001f82042041f8000', 원: '1c42242241c40047f408409c2042003fc000', 제: '014f942142142f4214514514894014004000',
+  거: '0047c404404407c084084104604004004000', 근: '3fc0040040040087fe0000002002003fc000', 무: '3fc2042043fc0000007fe020020020020000',
+  종: '3fc0200d032c0207fe0001f82042041f8000', 신: '0840841441442244140040042002003fc000', 호: '0f00003fc0901081080f00200207fe000000',
+  가: '0047c4044044044087084104604004004000', 없: '38444447c4443840040002483c82543e2000', 습: '02006009030c0007fe0002043fc2043fc000',
+  니: '00440440440440440440441c7e4004004000', 다: '0047c440440440440740441c7e4004004000', 여: '00438444447c44444447c444384004004000',
+  기: '0047c4044044044084084104604004004000', 까: '0047e4124124124227244444084004004000', 시: '004084084084084144144224414004004000',
+  설: '1041041bc244c240003fc0043fc2003fc000', 정: '7c410413c2844448240001f82042041f8000', 전: 'fe410413c2844448240040042002003fc000',
+  체: '714014f942142f4214514514894014004000', 소: '0000200200500883060200200207fe000000', 리: '0047c40440447c440440441c7e4004004000',
+  효: '0f00003fc0901081080f00900907fe000000', 과: '0047e40240241241271441047f4004004000', 음: '1f82042041f80007fe0003fc2042043fc000',
+  환: '0847f41442241c70847f40042002003fc000', 경: '7c407c04408413c6040001f82042041f8000', 돌: '3fc2003fc0207fe0003fc0043fc2003fc000',
+  아: '004384444444444447444444384004004000', 켜: '0047c407c0447c407c084104604004004000', 끄: '0003bc0840840840841041080007fe000000',
+  '—': '000000000000000fff000000000000000000',
+};
+/** Latin and punctuation the lines need, as string art on the same 11 px body (rows top to bottom) */
+const P = {
+  '.': ['', '', '', '', '', '', '', '', '##', '##'],
+  ',': ['', '', '', '', '', '', '', '', '##', '##', '#'],
+  '%': ['', '', '##...#', '##..#', '...#', '..#', '.#', '#..##', '...##'],
+  '0': ['', '', '.###', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###'],
+  '1': ['', '', '..#', '.##', '..#', '..#', '..#', '..#', '.###'],
+  '2': ['', '', '.###', '#...#', '....#', '..##', '.#', '#', '#####'],
+  '3': ['', '', '####', '....#', '....#', '.###', '....#', '....#', '####'],
+  '4': ['', '', '...#', '..##', '.#.#', '#..#', '#####', '...#', '...#'],
+  '5': ['', '', '#####', '#', '####', '....#', '....#', '#...#', '.###'],
+  '6': ['', '', '.###', '#', '#', '####', '#...#', '#...#', '.###'],
+  '7': ['', '', '#####', '....#', '...#', '..#', '..#', '..#', '..#'],
+  '8': ['', '', '.###', '#...#', '#...#', '.###', '#...#', '#...#', '.###'],
+  '9': ['', '', '.###', '#...#', '#...#', '.####', '....#', '....#', '.###'],
+  '<': ['', '', '', '...#', '..#', '.#', '#', '.#', '..#', '...#'],
+  '>': ['', '', '', '#', '.#', '..#', '...#', '..#', '.#', '#'],
+};
+const H = 11;
+
+/** @param {string} hex @returns {{ bits: Uint8Array, w: number, h: number, adv: number, yo: number }} */
+function fromHex(hex) {
+  const bits = new Uint8Array(12 * H);
+  let w = 0;
+  for (let y = 0; y < H; y++) {
+    const v = parseInt(hex.slice(y * 3, y * 3 + 3), 16);
+    for (let x = 0; x < 12; x++) if (v & (1 << (11 - x))) { bits[y * 12 + x] = 1; w = Math.max(w, x + 1); }
+  }
+  return { bits, w: 12, h: H, adv: 12, yo: 0 };
+}
+/** @param {string[]} rows */
+function fromArt(rows) {
+  const w = Math.max(1, ...rows.map((r) => r.length)), bits = new Uint8Array(w * H);
+  rows.forEach((r, y) => { for (let x = 0; x < r.length; x++) if (r[x] === '#') bits[y * w + x] = 1; });
+  return { bits, w, h: H, adv: w + 2, yo: 0 };
+}
+
+const glyphs = new Map();
+for (const [ch, hex] of Object.entries(G)) glyphs.set(ch.charCodeAt(0), fromHex(hex));
+for (const [ch, rows] of Object.entries(P)) glyphs.set(ch.charCodeAt(0), fromArt(rows));
+const BOX = fromArt(['', '#########', '#.......#', '#.......#', '#.......#', '#.......#', '#.......#', '#.......#', '#########']);
+
+/** @type {any} */
+export const FONT_KO = { name: 'ko', height: H, lineHeight: 15, space: 5, glyphs, kern: new Map(), missing: BOX, scale: 1 };
+
+/** @param {string} text */
+export function measureKo(text) {
+  let w = 0;
+  for (const ch of text) w += ch === ' ' ? FONT_KO.space : (glyphs.get(ch.charCodeAt(0)) ?? BOX).adv;
+  return w;
+}
+
+/**
+ * Draw one line into a live batch in scene px, run by run (B.rect), optionally clipped to [x0, y0, x1, y1).
+ * @param {any} B @param {string} text @param {number} x @param {number} y @param {number} color
+ * @param {number[]} [clip] @param {number} [count] how many characters (a typewriter)
+ */
+export function stampKo(B, text, x, y, color, clip, count = Infinity) {
+  let cx = Math.round(x), n = 0;
+  const [x0, y0, x1, y1] = clip ?? [-1e9, -1e9, 1e9, 1e9];
+  for (const ch of text) {
+    if (n++ >= count) break;
+    if (ch === ' ') { cx += FONT_KO.space; continue; }
+    const g = glyphs.get(ch.charCodeAt(0)) ?? BOX;
+    if (cx + g.w >= x0 && cx < x1) {
+      for (let j = 0; j < g.h; j++) {
+        const py = Math.round(y) + j;
+        if (py < y0 || py >= y1) continue;
+        for (let i = 0; i < g.w; i++) {
+          if (!g.bits[j * g.w + i]) continue;
+          let e = i; while (e + 1 < g.w && g.bits[j * g.w + e + 1]) e++;   // one rect per run
+          const a = Math.max(cx + i, x0), b = Math.min(cx + e + 1, x1);
+          if (b > a) B.rect(a, py, b - a, 1, color);
+          i = e;
+        }
+      }
+    }
+    cx += g.adv;
+  }
+  return cx;
+}

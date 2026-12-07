@@ -23,6 +23,7 @@ import { ART_RAMPS, CONC, GLASS, METAL, NEON, WARM, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { sound } from './sound.js';
+import { drawUi as drawSubtitle } from './speech.js';
 import { createCombat } from './combat.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -348,6 +349,7 @@ export function alleyScene(back, next) {
         if (sc.level > 0) { SCREEN_LIGHT.intensity = 0.25 + sc.level * 0.45; r.addLight(SCREEN_LIGHT); }
         sim.life.areas(ENV);
       },
+      drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
       inspect() { const A = sim.ctl.anim; return { scene: 'alley', ...sim.fight.stats(), x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), grounded: !!A.grounded, state: A.state, pose: HERO.states.state, floor: FLOOR, walk: WALK_Y, stairs: ST, endwall: ENDWALL, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };

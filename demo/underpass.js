@@ -25,6 +25,7 @@ import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE, towerStage } from './art.js
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { sound } from './sound.js';
+import { drawUi as drawSubtitle } from './speech.js';
 import { createCombat } from './combat.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -356,6 +357,7 @@ export function underpassScene(back, next) {
         r.addLight(COLUMN);
         sim.life.areas(ENV);
       },
+      drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
       inspect() { const A = sim.ctl.anim; return { scene: 'underpass', ...sim.fight.stats(), x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), state: A.state, pose: HERO.states.state, deck: DECK, gap: GAP, floor: FLOOR, endwall: ENDWALL, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };

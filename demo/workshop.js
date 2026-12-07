@@ -23,6 +23,7 @@ import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
 import { sound } from './sound.js';
+import { say, drawUi as drawSubtitle, createNote } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 // the back wall stands right behind the play plane: a room, not a skyline (the plan gives a far plane depth 1), and
@@ -291,6 +292,9 @@ const WALK = { RUN_MAX: 64 };
  *  as [from, to) tick spans with the tube on; from RISE the glow climbs to full by BOOT. The tube's brightness is
  *  the robot's strength all game long (the guard spends it), so it is shown before anything else. */
 const BOOT = 150, BLINKS = [[24, 27], [38, 40], [52, 58], [66, 70]], RISE = 80;
+/** after the tube: the answering machine plays the owner's one message (its blinking light stops), and the robot
+ *  stands still until the line is out (ticks) */
+const TALK = 120;
 let booted = false;
 const STILL = { down: () => false, pressed: () => false, buffered: () => false, consume: () => {}, axisX: () => 0, axisY: () => 0, actions: [] };
 /** the lamp's light and where its dust hangs: under the shade, down to the bench */
@@ -323,7 +327,9 @@ export function workshopScene(next) {
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
       if (back) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, back ? -1 : 1);
-      sim.boot = back || demo || booted ? BOOT : 0;   // the start-up plays on the first entry only
+      sim.boot = back || demo || booted ? BOOT + TALK : 0;   // the start-up plays on the first entry only
+      sim.heard = sim.boot > 0;   // the message has been played: the machine's light is out
+      sim.note = createNote('마지막 작업.\n미완료.', LAMP.x - 50, LAMP.bench - 8, 34);   // the owner's work sheet on the bench, left of the lamp (never over its light)
       booted = true;
       sim.wind = createWind({ x: 0, gust: 0, seed });
       ENV.areas.length = 0;
@@ -346,15 +352,17 @@ export function workshopScene(next) {
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
       sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
-      const booting = sim.boot < BOOT;
+      const booting = sim.boot < BOOT + TALK;
       sim.ctl.update(dt, sim.dash.update(booting ? STILL : demo ? sim.pilot.input : input, sim.ctl.anim));
       if (booting) {   // dark, a few starter blinks, then the glow climbs
         const t = sim.boot++;
         if (t === 0) sound.play('tube_boot');
         HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
+        if (t === BOOT - 10) { say('이 불만은 꺼지지 않게 해.', { sfx: 'tape', hold: 3.4 }); sim.heard = true; }
         if (t === RISE) sim.ps.burst(sim.em.sparks, Math.round(sim.ctl.anim.x + 6), Math.round(sim.ctl.anim.y - 14), 6);
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
+      sim.note.update(sim.ctl.anim.x);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       sim.ps.update(dt, sim.col, sim.wind.sample);
@@ -371,8 +379,9 @@ export function workshopScene(next) {
       time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
       render(/** @type {any} */ r) {
         sim.life.draw(r.batch, 0, r.camera);
-        if (app.sceneTick % 120 < 30) { r.batch.style({ z: Z.FRONT, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' }); r.batch.rect(LED.x, LED.y, 2, 1, NEON.amber[2]); }
+        if (!sim.heard && app.sceneTick % 120 < 30) { r.batch.style({ z: Z.FRONT, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' }); r.batch.rect(LED.x, LED.y, 2, 1, NEON.amber[2]); }
         HERO.draw(r);
+        sim.note.draw(r.batch);
         sim.life.draw(r.batch, 1);
         for (const l of B.lamps) sim.refl.light(l.x, l.y, l.color, l.radius);
         sim.ps.drawInto(r.batch, r.fx, sim.amb.styles);
@@ -380,6 +389,7 @@ export function workshopScene(next) {
         sim.life.lights(r);
         sim.life.areas(ENV);
       },
+      drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
       inspect() { const A = sim.ctl.anim; return { scene: 'workshop', motes: sim.ps.count, x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), state: A.state, pose: HERO.states.state, door: DOOR_X, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };

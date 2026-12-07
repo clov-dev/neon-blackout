@@ -5,3 +5,5 @@ demo/out/
 node_modules/
 .DS_Store
 Thumbs.db
+# a local tool's project marker
+.mixdog/

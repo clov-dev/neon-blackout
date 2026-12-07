@@ -1,16 +1,25 @@
 @echo off
 rem Neon Blackout demo launcher (Windows).
-rem Serves demo\ on http://localhost:8201 and opens Chrome with software WebGL (SwiftShader),
-rem because the engine's composite shader crashes the GPU process on D3D11/Vulkan (see the design doc in docs\).
+rem Serves demo\ on http://localhost:8201 and opens it in Chrome (hardware GPU).
+rem   play.cmd                     play
+rem   play.cmd demo                autopilot walks the level
+rem   play.cmd soft [demo]         software WebGL (SwiftShader), for a PC whose GPU path fails
 setlocal
 set PORT=8201
 set ROOT=%~dp0demo
 set CHROME=C:\Program Files\Google\Chrome\Application\chrome.exe
 if not exist "%CHROME%" set CHROME=%LOCALAPPDATA%\Google\Chrome\Application\chrome.exe
 
+set FLAGS=
+set PAGE=index.html
+if /i "%1"=="soft" (
+  set FLAGS=--use-angle=swiftshader --enable-unsafe-swiftshader
+  shift
+)
+if /i "%1"=="demo" set PAGE=index.html?demo=1
+
 start "neon-blackout server" /min python -m http.server %PORT% --directory "%ROOT%"
 timeout /t 2 /nobreak >nul
-start "" "%CHROME%" --user-data-dir="%TEMP%\neon-blackout-chrome" --use-angle=swiftshader --enable-unsafe-swiftshader --new-window "http://localhost:%PORT%/%1"
-echo Playing at http://localhost:%PORT%/  (arrow keys / WASD to move, Space to jump)
-echo Autopilot: play.cmd "index.html?demo=1"
+start "" "%CHROME%" --user-data-dir="%TEMP%\neon-blackout-chrome" %FLAGS% --new-window "http://localhost:%PORT%/%PAGE%"
+echo Playing at http://localhost:%PORT%/%PAGE%  (A D or arrows to walk, W, Up or Space to jump)
 endlocal

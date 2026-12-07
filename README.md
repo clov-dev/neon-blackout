@@ -12,12 +12,13 @@
 
 ## 실행
 
-Windows에서는 저장소 루트의 `play.cmd`를 더블클릭하세요. 로컬 서버(포트 8201)를 띄우고, 소프트웨어 렌더링 모드의 Chrome을 열어요.
+Windows에서는 저장소 루트의 `play.cmd`를 더블클릭하세요. 로컬 서버(포트 8201)를 띄우고 Chrome으로 열어요. RTX 3060 Ti 기준 60fps가 나와요.
 
-- 이동: 방향키 또는 WASD, 점프: Space
-- 자동 진행 데모: `play.cmd "index.html?demo=1"`
+- 이동: A·D 또는 ←·→, 점프: W·↑·Space
+- 자동 진행 데모: `play.cmd demo`
+- GPU 경로에 문제가 있는 PC: `play.cmd soft` (소프트웨어 렌더링, 약 26fps)
 
-일반 Chrome에서 바로 열면 이 PC(NVIDIA, D3D11)에서는 GPU 프로세스가 죽어요. 원인과 해결 계획은 기획서의 "알려진 문제"에 정리했어요.
+`demo/engine/`은 pixelcore 원본에서 Windows GPU 문제 두 가지를 고친 버전이에요. 자세한 내용은 기획서의 "알려진 문제"에 있어요.
 
 ## 구성
 
@@ -26,5 +27,5 @@ Windows에서는 저장소 루트의 `play.cmd`를 더블클릭하세요. 로컬
 | `demo/plan.json`, `demo/brief.json` | 장면 설계도: 레이어, 형태, 재질, 조명, 반사 (brief → plan으로 생성) |
 | `demo/art.js` | 코드로 그린 아트: 빌딩(창문, 부서진 지붕, 안테나), 네온 간판(추상 글리프) |
 | `demo/main.js` | 게임 루프: 플랫포머, 카메라, 네온 조명, 비, 젖은 바닥 반사 |
-| `demo/engine/` | [xikhar/pixelcore](https://github.com/xikhar/pixelcore) 엔진 사본 (MIT) |
-| `demo/debug.html` | Windows GPU 셰이더 문제 진단 페이지 |
+| `demo/engine/` | [xikhar/pixelcore](https://github.com/xikhar/pixelcore) 엔진 사본 (MIT), Windows GPU 수정 포함 |
+| `demo/debug.html` | 셰이더 진단 페이지: 프로그램별 링크 시간과 실패 정보 |

@@ -20,9 +20,8 @@
 <pre id="err"></pre>
 <script>
   // WebGL2 missing or a startup error: say so on the page instead of a black screen.
-  // On Windows with an NVIDIA/D3D GPU the engine's composite shader crashes the GPU process (see docs/기획서.md):
-  // play.cmd starts Chrome with software WebGL (SwiftShader), which works.
-  const HINT = '\n\nWindows GPU 문제일 수 있어요: 저장소 루트의 play.cmd 로 실행하세요 (소프트웨어 렌더링).';
+  // A GPU path that still fails (a driver this engine was never run on): play.cmd soft uses software WebGL.
+  const HINT = '\n\nGPU 문제일 수 있어요: 저장소 루트에서 play.cmd soft 로 실행해 보세요 (소프트웨어 렌더링).';
   const show = (/** @type {string} */ m) => { document.getElementById('err').textContent = m + (/link failed|WebGL2|context lost/i.test(m) ? HINT : ''); };
   addEventListener('error', (e) => show(String(e.message || e)));
   addEventListener('unhandledrejection', (e) => show(String(e.reason && e.reason.stack || e.reason)));

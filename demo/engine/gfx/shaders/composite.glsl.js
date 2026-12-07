@@ -490,6 +490,10 @@ float areaBand(float z, float zb) {
   return zb > 254.5 ? 4.0 : z <= Z_BG_START ? 0.0 : z < Z_BG_SPLIT1 ? 1.0 : z < Z_BG_SPLIT2 ? 2.0 : 3.0;
 }
 
+// ---- env.rim runs in its OWN pass (RIM_PASS, passes/composite.js) and the composite reads its result from u_rimTex.
+// With the rim inline, ANGLE's shader translator overflows the GPU process stack on Windows (D3D11 and Vulkan,
+// exit 0xC00000FD): the program fails to link and the context is lost. Split, each program links.
+#ifdef RIM_PASS
 // is buffer px q beyond the play layers' own extent (the world's end)? What shows there is not behind an edge.
 bool rimBeyond(ivec2 q) { return q.x < u_rimExt.x || q.y < u_rimExt.y || q.x > u_rimExt.z || q.y > u_rimExt.w; }
 
@@ -583,6 +587,16 @@ vec3 rimLight(ivec2 px, float z) {
   }
   return vec3(0.0);
 }
+
+// the rim pass: one rim value per px of a play-plane or foreground layer (sky and empty px: none)
+void main() {
+  ivec2 px = ivec2(gl_FragCoord.xy);
+  float zb = floor(texelFetch(u_aux, px, 0).r * 255.0 + 0.5);
+  o = vec4(zb < 0.5 || zb > 254.5 ? vec3(0.0) : rimLight(px, zb / 255.0), 1.0);
+}
+#else
+uniform sampler2D u_rimTex;   // the rim pass's result (RGBA16F, same buffer px)
+vec3 rimLight(ivec2 px, float z) { return texelFetch(u_rimTex, px, 0).rgb; }
 
 // The rim on its receiver: c + rim × albedo, of which the share rim.solid is the light's own colour whatever the
 // albedo; then held under the bloom threshold (u_rimK.w > 0), unless the px was over it before the rim.
@@ -840,4 +854,8 @@ void main() {
   o = vec4(c, rimLine || max(max(ptL.r, ptL.g), ptL.b) > 0.02 ? 1.0 : 0.0);
   if (munlit) o.a = 2.0;                                    // a fixed tone: the grade adds no bloom and no dither
 }
+#endif
 `;
+
+/** The rim pass's program: the composite source with RIM_PASS defined (its own main, the rim functions only). */
+export const RIM_FS = COMPOSITE_FS.replace(/^(#version[^\n]*\n)/, '$1#define RIM_PASS\n');

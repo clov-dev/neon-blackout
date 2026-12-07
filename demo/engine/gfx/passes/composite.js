@@ -18,7 +18,7 @@
 //   * arrival: a 'point' light new to the view (just switched on) reaches full strength over env.lights.arrive ticks.
 
 import { createProgram, createTarget, createTexture, hdrFormat, FULLSCREEN_VS } from '../gl.js';
-import { COMPOSITE_FS, MAX_POINTS, MAX_AREAS } from '../shaders/composite.glsl.js';
+import { COMPOSITE_FS, RIM_FS, MAX_POINTS, MAX_AREAS } from '../shaders/composite.glsl.js';
 import { MAX_CLS } from './gbuffer.js';
 import { MAT_MAX, materialBytes, materialVersion } from '../material.js';
 
@@ -53,19 +53,29 @@ export function createCompositePass(gl, caps, size) {
   const target = createTarget(gl, { width: W, height: H, attachments: [fmt] });
   /** second HDR target for debug views, so the frame's hdr stays intact for capture() */
   const scratch = createTarget(gl, { width: W, height: H, attachments: [fmt] });
+  // env.rim runs as its own pass into rimTarget before the composite (shaders/composite.glsl.js, RIM_PASS): inline,
+  // the composite program overflows ANGLE's translator stack on Windows and never links. Both programs read the same
+  // uniforms, so render() sets them through `L` once per program.
+  const rimTarget = createTarget(gl, { width: W, height: H, attachments: [fmt] });
   const prog = createProgram(gl, FULLSCREEN_VS, COMPOSITE_FS, 'composite');
-  const L = prog.loc;
-  gl.useProgram(prog.program);
-  gl.uniform1i(L.u_albedo, 0);
-  gl.uniform1i(L.u_aux, 1);
-  gl.uniform1i(L.u_sunTex, 2);
-  gl.uniform1i(L.u_giTex, 3);
-  gl.uniform1i(L.u_shaftsTex, 4);
-  gl.uniform1i(L.u_giDir, 5);
-  gl.uniform1i(L.u_scene, 6);
-  gl.uniform1i(L.u_darkMap, 7);
-  gl.uniform1i(L.u_mat, 8);
-  gl.uniform1i(L.u_matTab, 9);
+  const rimProg = createProgram(gl, FULLSCREEN_VS, RIM_FS, 'composite.rim');
+  let L = prog.loc;
+  for (const P of [rimProg, prog]) {
+    L = P.loc;
+    gl.useProgram(P.program);
+    gl.uniform1i(L.u_albedo, 0);
+    gl.uniform1i(L.u_aux, 1);
+    gl.uniform1i(L.u_sunTex, 2);
+    gl.uniform1i(L.u_giTex, 3);
+    gl.uniform1i(L.u_shaftsTex, 4);
+    gl.uniform1i(L.u_giDir, 5);
+    gl.uniform1i(L.u_scene, 6);
+    gl.uniform1i(L.u_darkMap, 7);
+    gl.uniform1i(L.u_mat, 8);
+    gl.uniform1i(L.u_matTab, 9);
+    gl.uniform1i(L.u_rimTex, 10);
+    gl.uniform2f(L.u_invBuf, 1 / W, 1 / H);
+  }
   // the material table (gfx/material.js) as a MAT_MAX × 2 texture, re-uploaded when a row is added
   const matBytes = new Uint8Array(MAT_MAX * 8), matK = new Float32Array(4), unlitU = new Float32Array(4);
   const matTab = createTexture(gl, { width: MAT_MAX, height: 2, data: materialBytes(matBytes) });
@@ -77,7 +87,6 @@ export function createCompositePass(gl, caps, size) {
     gl.bindTexture(gl.TEXTURE_2D, matTab);
     gl.texSubImage2D(gl.TEXTURE_2D, 0, 0, 0, MAT_MAX, 2, gl.RGBA, gl.UNSIGNED_BYTE, materialBytes(matBytes));
   };
-  gl.uniform2f(L.u_invBuf, 1 / W, 1 / H);
   const gi4 = new Float32Array(4), fog2 = new Float32Array(4), frame = new Float32Array(4);
   const ptPos = new Float32Array(MAX_POINTS * 4), ptCol = new Float32Array(MAX_POINTS * 4), ptExt = new Float32Array(MAX_POINTS * 4), ptKey = new Float32Array(MAX_POINTS);
   // candidates of the frame before the soft budget (gatherPoints)
@@ -318,7 +327,7 @@ export function createCompositePass(gl, caps, size) {
     return n;
   }
 
-  return {
+  const api = {
     target, scratch, pointStats,
     get texture() { return target.tex[0]; },
     /** The darkness map as the last render() bound it (for the fx pass's lit primitives): texture + u_dark / u_darkRect. */
@@ -333,10 +342,21 @@ export function createCompositePass(gl, caps, size) {
      * @param {import('../gl.js').Target} [out] defaults to the hdr target
      */
     render(t, E, mode = 0, out = target) {
-      out.bind();
-      gl.disable(gl.BLEND);
-      gl.useProgram(prog.program);
-      const nPts = gatherPoints(E);
+      const nPts = gatherPoints(E), rimOn = E.rimCol[3] > 0.5;
+      if (rimOn) {                                          // the rim first, into rimTarget
+        rimTarget.bind(); gl.disable(gl.BLEND); gl.useProgram(rimProg.program); L = rimProg.loc;
+        api.draw(t, E, mode, nPts);
+      }
+      out.bind(); gl.disable(gl.BLEND); gl.useProgram(prog.program); L = prog.loc;
+      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, rimOn ? rimTarget.tex[0] : noDark);
+      api.draw(t, E, mode, nPts);
+      gl.activeTexture(gl.TEXTURE10); gl.bindTexture(gl.TEXTURE_2D, null);
+      gl.activeTexture(gl.TEXTURE0);
+      return out.tex[0];
+    },
+    /** One full-screen draw of the bound program (composite or rim) with every input and uniform set through L.
+     * @param {any} t @param {any} E @param {number} mode @param {number} nPts */
+    draw(t, E, mode, nPts) {
       gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, t.gAlbedo);
       gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, t.gAux);
       gl.activeTexture(gl.TEXTURE2); gl.bindTexture(gl.TEXTURE_2D, t.sun);
@@ -492,10 +512,11 @@ export function createCompositePass(gl, caps, size) {
       gl.activeTexture(gl.TEXTURE7); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE6); gl.bindTexture(gl.TEXTURE_2D, null);
       gl.activeTexture(gl.TEXTURE0);
-      return out.tex[0];
     },
     dispose() {
       target.dispose();
+      rimTarget.dispose();
+      gl.deleteProgram(rimProg.program);
       scratch.dispose();
       if (darkTex) gl.deleteTexture(darkTex);
       gl.deleteTexture(noDark);
@@ -503,4 +524,5 @@ export function createCompositePass(gl, caps, size) {
       gl.deleteProgram(prog.program);
     },
   };
+  return api;
 }

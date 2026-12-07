@@ -66,7 +66,14 @@ const RAIN = rampFrom([0x2a3048, 0x4a5878, 0x8090b8], 3);
 registerPalette('plan', buildPalette({ colors: B.colors, ramps: [SKIN, TOP, LEGS, ACCENT, HAIR, ...ART_RAMPS, ...LIT, RAIN] }));
 
 // The plan's key, fill and sky, one haze step per plane. areas: where life.areas writes the lamps' spill.
-const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: 'plan', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02 } }));
+// env.rim: a cold back light on silhouette edges against the smog (?rim=edge default, plane, off). It runs as its
+// own GPU pass (engine/gfx/passes/composite.js), which is what made the engine link on Windows.
+const RIM = /** @type {Record<string, any>} */ ({
+  edge: { color: 0x7c6cff, gain: 1.4, width: 1 },
+  plane: { color: 0x7c6cff, gain: 1.4, plane: true, width: 2, minThick: 10 },
+});
+const RIM_ON = RIM[new URLSearchParams(location.search).get('rim') ?? 'edge'];
+const ENV = withUrlEnv(B.stack.apply({ ...B.env, palette: 'plan', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02 }, ...(RIM_ON ? { rim: RIM_ON } : {}) }));
 
 /** the plan's lamps as the checks read them (a light takes LINEAR rgb); soft at .3 on a pane or an opening on a wall */
 const LIGHTS = B.lamps.map((l, i) => {
@@ -212,7 +219,8 @@ function level(app) {
 
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { level }, initial: 'level',
-  input: { preset: 'platformer' }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
+  // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
+  input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;
 if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; }   // the kits and the lights, for the checks
 app.start();

@@ -9,9 +9,14 @@ window.__dbg = { fails: [], srcs: new Map() };
 // ?rep=FROM~TO|FROM2~TO2 : string replacements applied to every shader (bisecting a driver failure)
 const reps = (new URLSearchParams(location.search).get('rep') || '').split('|').filter(Boolean).map((r) => r.split('~'));
 P.shaderSource = function (sh, src) { for (const [a, b] of reps) src = src.split(a).join(b); window.__dbg.srcs.set(sh, src); return origSrc.call(this, sh, src); };
+window.__dbg.links = [];   // per program: ms from linkProgram to its status, and the fragment shader's first line of note
 P.linkProgram = function (prog) {
+  const t0 = performance.now();
   origLink.call(this, prog);
-  if (!this.getProgramParameter(prog, this.LINK_STATUS)) {
+  const ok = this.getProgramParameter(prog, this.LINK_STATUS);
+  const fs = (this.getAttachedShaders(prog) || []).map((s) => window.__dbg.srcs.get(s) || '').sort((a, b) => b.length - a.length)[0] || '';
+  window.__dbg.links.push({ ms: Math.round(performance.now() - t0), ok, len: fs.length, head: fs.slice(0, 2000).match(/\/\/[^\n]{8,80}/)?.[0] || '' });
+  if (!ok) {
     const ext = this.getExtension('WEBGL_debug_shaders');
     const sh = this.getAttachedShaders(prog) || [];
     window.__dbg.fails.push({

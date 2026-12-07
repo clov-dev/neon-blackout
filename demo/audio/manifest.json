@@ -1,0 +1,167 @@
+{
+  "meta": {
+    "note": "synthesized by tools/make-sfx.mjs; run it again after changing a sound"
+  },
+  "sfx": {
+    "step": {
+      "files": [
+        "step_a.wav",
+        "step_b.wav"
+      ],
+      "gain": 0.22,
+      "pitchVar": 0.12
+    },
+    "jump": {
+      "files": [
+        "jump.wav"
+      ],
+      "gain": 0.35,
+      "pitchVar": 0.06
+    },
+    "land": {
+      "files": [
+        "land.wav"
+      ],
+      "gain": 0.4,
+      "pitchVar": 0.08
+    },
+    "dash": {
+      "files": [
+        "dash.wav"
+      ],
+      "gain": 0.42,
+      "pitchVar": 0.05
+    },
+    "punch": {
+      "files": [
+        "punch.wav"
+      ],
+      "gain": 0.3,
+      "pitchVar": 0.08
+    },
+    "punch_hit": {
+      "files": [
+        "punch_hit.wav"
+      ],
+      "gain": 0.6,
+      "pitchVar": 0.06
+    },
+    "guard": {
+      "files": [
+        "guard.wav"
+      ],
+      "gain": 0.24,
+      "cooldown": 0.12
+    },
+    "reflect": {
+      "files": [
+        "reflect.wav"
+      ],
+      "gain": 0.6
+    },
+    "block": {
+      "files": [
+        "block.wav"
+      ],
+      "gain": 0.5
+    },
+    "guard_break": {
+      "files": [
+        "guard_break.wav"
+      ],
+      "gain": 0.5
+    },
+    "hurt": {
+      "files": [
+        "hurt.wav"
+      ],
+      "gain": 0.5
+    },
+    "tube_out": {
+      "files": [
+        "tube_out.wav"
+      ],
+      "gain": 0.55
+    },
+    "notice": {
+      "files": [
+        "notice.wav"
+      ],
+      "gain": 0.45
+    },
+    "drone_alert": {
+      "files": [
+        "drone_alert.wav"
+      ],
+      "gain": 0.45
+    },
+    "laser_charge": {
+      "files": [
+        "laser_charge.wav"
+      ],
+      "gain": 0.3
+    },
+    "laser_lock": {
+      "files": [
+        "laser_lock.wav"
+      ],
+      "gain": 0.5
+    },
+    "laser_fire": {
+      "files": [
+        "laser_fire.wav"
+      ],
+      "gain": 0.5
+    },
+    "drone_ram": {
+      "files": [
+        "drone_ram.wav"
+      ],
+      "gain": 0.4
+    },
+    "drone_fall": {
+      "files": [
+        "drone_fall.wav"
+      ],
+      "gain": 0.6
+    },
+    "drone_hum": {
+      "files": [
+        "drone_hum.wav"
+      ],
+      "gain": 0.16,
+      "loop": true
+    },
+    "tube_boot": {
+      "files": [
+        "tube_boot.wav"
+      ],
+      "gain": 0.55
+    }
+  },
+  "sets": {
+    "core": [
+      "step",
+      "jump",
+      "land",
+      "dash",
+      "punch",
+      "punch_hit",
+      "guard",
+      "reflect",
+      "block",
+      "guard_break",
+      "hurt",
+      "tube_out",
+      "notice",
+      "drone_alert",
+      "laser_charge",
+      "laser_lock",
+      "laser_fire",
+      "drone_ram",
+      "drone_fall",
+      "drone_hum",
+      "tube_boot"
+    ]
+  }
+}

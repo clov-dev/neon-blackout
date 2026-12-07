@@ -29,6 +29,7 @@
 import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixelcore.js';
 import { NEON } from './art.js';
 import { SHELL, LEGS, TUBE, EYE, ATTACK } from './hero.js';
+import { sound } from './sound.js';
 
 const PINK = NEON.pink, PINK_LIGHT = hexToLinear(PINK[2]), GREEN_LIGHT = hexToLinear(TUBE[1]);
 const HOT = [0xffffff, NEON.cyan[NEON.cyan.length - 1], PINK[PINK.length - 1]];
@@ -134,9 +135,10 @@ export function createCombat(o) {
       if (L) lesson(dt);
       // what the hero asks: a punch, the guard
       const free = act.out === 0 && act.hurt === 0 && !held();
-      if (free && act.attack === 0 && f.cool === 0 && can('attack') && input.pressed('attack')) { act.attack = ATTACK; f.cool = ATTACK + 6; f.drones.forEach((d) => { d.struck = -1; }); }
+      if (free && act.attack === 0 && f.cool === 0 && can('attack') && input.pressed('attack')) { act.attack = ATTACK; f.cool = ATTACK + 6; f.drones.forEach((d) => { d.struck = -1; }); sound.play('punch', A.x, A.y); }
       act.guard = free && act.attack === 0 && act.broken === 0 && A.grounded && can('down') && input.down('down');
       act.guardT = act.guard ? act.guardT + 1 : 0;
+      if (act.guardT === 1) sound.play('guard', A.x, A.y);
       act.energy = act.guard ? act.energy - G.DRAIN : Math.min(1, act.energy + G.REGEN);
       if (act.guard && act.energy <= 0) breakGuard();
       if (!dash.k) ctl.feel.RUN_MAX = act.guard ? Math.round(walk * 0.3) : walk;
@@ -145,7 +147,10 @@ export function createCombat(o) {
       physics(free ? input : NONE);
       if (act.out > 0) { f.locked = true; return; }
       f.seen = false;
-      for (const d of f.drones) drone(d, dt);
+      for (const d of f.drones) {
+        drone(d, dt);
+        if (d.state === 'dead') sound.stop(`drone${d.k}`); else sound.loop(`drone${d.k}`, 'drone_hum', d.x, d.y);   // its rotors
+      }
       bolts(dt);
       f.locked = !o.demo && f.drones.some((d) => HUNTING.has(d.state));   // the autopilot (demo) is never shut in
       if (f.flash > 0) f.flash--;
@@ -183,12 +188,14 @@ export function createCombat(o) {
     ctl.vx = dir * 140; ctl.vy = -120;
     f.freeze = 6;
     spark(A.x, A.y - 14, 9);
-    if (f.hits >= HERO_HITS) act.out = 1;
+    sound.play('hurt', A.x, A.y);
+    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); }
   };
 
   /** the tube's charge ran out: the guard breaks for a while */
   const breakGuard = () => {
     act.energy = 0; act.broken = G.BROKEN; act.guard = false; act.guardT = 0;
+    sound.play('guard_break', A.x, A.y);
     const [tx, ty] = tubeAt(); ps.burst(EM.greens, Math.round(tx), Math.round(ty), 5);
   };
   /** something hit the guard: a block costs charge (thrown back costs nothing) @param {boolean} parry */
@@ -203,7 +210,8 @@ export function createCombat(o) {
     d.hp--; d.vx = dir * 150; d.t = 0; d.unseen = 0; d.cd = T.COOL;
     f.freeze = 5;
     spark(Math.round(d.x), Math.round(d.y), 12, green);
-    if (d.hp <= 0) { d.state = 'dead'; d.vy = -60; } else d.state = 'stun';
+    sound.play('punch_hit', d.x, d.y);
+    if (d.hp <= 0) { d.state = 'dead'; d.vy = -60; sound.play('drone_fall', d.x, d.y); } else d.state = 'stun';
   };
 
   /** the bolts in flight */
@@ -222,6 +230,7 @@ export function createCombat(o) {
           const d = b.from, e = Math.hypot(d.x - b.x, d.y - b.y) || 1;
           b.back = true; b.vx = ((d.x - b.x) / e) * V.BACK; b.vy = ((d.y - b.y) / e) * V.BACK; b.t = 0;
           M.glint = 10; f.freeze = 6;
+          sound.play('reflect', tx, ty);
           spark(Math.round(tx), Math.round(ty), 10, true);
           L.phase = 'after'; L.t = 0;
         }
@@ -234,6 +243,7 @@ export function createCombat(o) {
           if (act.guardT > G.PARRY) {   // held too long: only blocked, the bolt breaks on the tube
             ctl.vx = -from * 60; act.glint = 3; f.freeze = 2;
             ps.burst(EM.sparks, Math.round(tx), Math.round(ty), 5);
+            sound.play('block', tx, ty);
             blocked(false);
             return false;
           }
@@ -241,6 +251,7 @@ export function createCombat(o) {
           const d = b.from, aim = d.state === 'dead' ? [b.x - b.vx, b.y - b.vy] : [d.x, d.y], e = Math.hypot(aim[0] - b.x, aim[1] - b.y) || 1;
           b.back = true; b.vx = ((aim[0] - b.x) / e) * V.BACK; b.vy = ((aim[1] - b.y) / e) * V.BACK; b.t = 0;
           act.glint = 10; f.freeze = 4; f.reflects++;
+          sound.play('reflect', tx, ty);
           ctl.vx = -from * 40;
           spark(Math.round(tx), Math.round(ty), 8, true);
           return true;
@@ -292,7 +303,7 @@ export function createCombat(o) {
         toward(d.x, H.y + bob, 30);
         // the beam sweeps the floor ahead of it
         d.aimX = Math.round(d.x + d.dir * 26 + Math.sin(d.t / 40) * 34); d.aimY = H.floor;
-        if (sees) { d.state = 'alert'; d.t = 0; }
+        if (sees) { d.state = 'alert'; d.t = 0; sound.play('drone_alert', d.x, d.y); }
         break;
       }
       case 'alert':   // the beam snaps onto the hero and holds there: that is being seen
@@ -313,11 +324,14 @@ export function createCombat(o) {
       }
       case 'aim':     // still in the air, the beam solid on the hero; the last moment the aim holds still
         if (!d.target) d.dir = dx > 0 ? 1 : -1;
+        if (d.t === 1) sound.play('laser_charge', d.x, d.y);
+        if (d.t === AIM - HOLD) sound.play('laser_lock', d.x, d.y);
         if (d.t < AIM - HOLD) lock();
         if (d.t >= AIM) {
           const sx = d.x + d.dir * 2 * K, sy = d.y + 4 * K, ex = d.aimX - sx, ey = d.aimY - sy, e = Math.hypot(ex, ey) || 1;
           const v = slow ? SLOW.BOLT : V.BOLT;
           f.bolts.push({ x: sx, y: sy, vx: (ex / e) * v, vy: (ey / e) * v, back: false, from: d, t: 0, lesson: !!d.target });
+          sound.play('laser_fire', d.x, d.y);
           d.target = null; d.shots++; d.state = 'shot'; d.t = 0; d.cd = COOL;
         }
         break;
@@ -327,7 +341,7 @@ export function createCombat(o) {
         break;
       case 'windup':  // the hero got under it: it rises a little and shakes, then drops straight at the hero
         d.y -= 12 * dt; lock();
-        if (d.t >= T.WIND) { const e = Math.hypot(dx, dy) || 1; d.cvx = (dx / e) * V.RAM; d.cvy = (dy / e) * V.RAM; d.state = 'ram'; d.t = 0; }
+        if (d.t >= T.WIND) { const e = Math.hypot(dx, dy) || 1; d.cvx = (dx / e) * V.RAM; d.cvy = (dy / e) * V.RAM; d.state = 'ram'; d.t = 0; sound.play('drone_ram', d.x, d.y); }
         break;
       case 'ram': {
         d.x += d.cvx * dt; d.y += d.cvy * dt;
@@ -335,6 +349,7 @@ export function createCombat(o) {
           const from = d.cvx > 0 ? -1 : 1;
           if (guards(from)) {   // blocked by the tube: the drone bounces off, dazed
             act.glint = 10; ctl.vx = -from * 90; f.freeze = 4; f.reflects++; blocked(act.guardT <= G.PARRY);
+            sound.play(act.guardT <= G.PARRY ? 'reflect' : 'block', A.x, A.y);
             spark(Math.round(d.x), Math.round(d.y) + 4, 8, true);
             d.vx = from * 120; d.state = 'stun'; d.t = 0; d.cd = T.COOL;
           } else { hurt(d.cvx > 0 ? 1 : -1); d.state = 'recover'; d.t = 0; d.cd = T.COOL; }
@@ -354,7 +369,7 @@ export function createCombat(o) {
       case 'search':  // back up to its round; it can still see the hero on the way
         toward(Math.max(H.x0, Math.min(H.x1, d.x)), H.y, V.PATROL * 1.5);
         d.aimX = Math.round(d.x + d.dir * 20); d.aimY = H.floor;
-        if (sees) { d.state = 'alert'; d.t = 0; } else if (Math.abs(d.y - H.y) < 2) { d.state = 'patrol'; d.t = 0; }
+        if (sees) { d.state = 'alert'; d.t = 0; sound.play('drone_alert', d.x, d.y); } else if (Math.abs(d.y - H.y) < 2) { d.state = 'patrol'; d.t = 0; }
         break;
     }
     d.x = Math.max(8, Math.min(grid.pxW - 8, d.x)); d.y = Math.max(H.yMin, Math.min(H.yMax, d.y));
@@ -376,6 +391,7 @@ export function createCombat(o) {
           L.phase = 'notice'; L.t = 0; L.side = Math.sign(L.x - A.x) || 1; L.A.facing = L.side;
           d.state = 'lesson'; d.t = 0;
           ctl.vx = 0;
+          sound.play('notice', A.x, A.y);
         }
         break;
       case 'notice':   // the "!": the hero stops; the drone comes over to the slumped robot
@@ -387,7 +403,7 @@ export function createCombat(o) {
         break;
       case 'after':    // it holds the guard a moment, then its tube goes out for good and it sinks
         if (L.t < 30) M.guard = true;
-        else { M.guard = false; if (M.out === 0) M.out = 1; else if (M.out < 70) M.out++; if (M.sit < 7 && L.t % 4 === 0) M.sit++; }   // and sits back down
+        else { M.guard = false; if (M.out === 0) { M.out = 1; sound.play('tube_out', L.A.x, L.A.y, 0.7); } else if (M.out < 70) M.out++; if (M.sit < 7 && L.t % 4 === 0) M.sit++; }   // and sits back down
         if (L.t >= 110) { L.phase = 'done'; TAUGHT.add(L.key); }
         break;
     }

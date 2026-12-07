@@ -13,6 +13,8 @@
 /** ticks of burst, px/s at its height, ticks before the next */
 const DASH = 11, SPEED = 230, COOLDOWN = 30;
 
+import { sound } from './sound.js';
+
 /**
  * @param {{ feel: Record<string, number> }} ctl a createPlatformer controller
  */
@@ -46,6 +48,7 @@ export function createDash(ctl) {
         for (const k of /** @type {(keyof typeof keep)[]} */ (Object.keys(keep))) keep[k] = ctl.feel[k];
         Object.assign(ctl.feel, { RUN_MAX: SPEED, RUN_ACCEL: 60000, RUN_TURN: 60000, AIR_MULT: 1, GRAVITY: anim.grounded ? keep.GRAVITY : 0 });
         t = DASH;
+        sound.play('dash', anim.x, anim.y);
         if (!anim.grounded) airUsed = true;
       }
       if (t > 0) {

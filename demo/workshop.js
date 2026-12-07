@@ -22,6 +22,7 @@ import {
 import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
+import { sound } from './sound.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 // the back wall stands right behind the play plane: a room, not a skyline (the plan gives a far plane depth 1), and
@@ -349,6 +350,7 @@ export function workshopScene(next) {
       sim.ctl.update(dt, sim.dash.update(booting ? STILL : demo ? sim.pilot.input : input, sim.ctl.anim));
       if (booting) {   // dark, a few starter blinks, then the glow climbs
         const t = sim.boot++;
+        if (t === 0) sound.play('tube_boot');
         HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
         if (t === RISE) sim.ps.burst(sim.em.sparks, Math.round(sim.ctl.anim.x + 6), Math.round(sim.ctl.anim.y - 14), 6);
       }

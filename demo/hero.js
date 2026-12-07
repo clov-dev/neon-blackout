@@ -25,6 +25,7 @@
 //     out     ticks since the tube went out (0 = it has not): the robot sinks, the eye fades, no light
 //     inv     ticks of grace after a hit (no new hit lands; the tube stutters while it lasts)
 import { liveStyle, rampFrom, hexToLinear, hash2, Z } from './engine/pixelcore.js';
+import { sound } from './sound.js';
 
 // ---- tones (dark -> light) -----------------------------------------------------------------------------------------
 export const CLOAK = rampFrom([0x0b0910, 0x15111b, 0x211b29, 0x30283a], 4);
@@ -135,7 +136,11 @@ export function createRobotHero(o = {}) {
       st.tick++;
       st.x = Math.round(a.x); st.y = Math.round(a.y);
       if (a.facing) st.f = a.facing < 0 ? -1 : 1;
-      if (a.grounded) st.dist += Math.abs(a.vx) * dt;
+      if (a.grounded) {   // a footfall each half cycle (each foot plants once per CYCLE px)
+        const was = Math.floor(st.dist / (CYCLE / 2));
+        st.dist += Math.abs(a.vx) * dt;
+        if (Math.floor(st.dist / (CYCLE / 2)) !== was && Math.abs(a.vx) > 8 && !o.silent) sound.play('step', a.x, a.y);
+      }
       st.moving = Math.abs(a.vx) > 8;
       if (st.air && a.grounded) st.land = 6;
       st.air = !a.grounded;

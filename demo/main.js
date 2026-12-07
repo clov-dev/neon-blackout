@@ -41,6 +41,7 @@ import { passageScene } from './passage.js';
 import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
+import { sound } from './sound.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
@@ -256,7 +257,11 @@ const KEYS = {
 const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'alley'), alley: alleyScene('underpass', 'passage'), passage: passageScene('alley', 'power'), power: powerScene('passage') }, initial: START,
   // two layouts, both always on (they share no key): see KEYS
   // W and ↑ do not jump (only 'up', for menus)
-  input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
+  input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });
+// the sound effects (demo/audio, synthesized by tools/make-sfx.mjs): every module plays through sound.js
+sound.connect(app.audio);
+app.events.on('jump', (/** @type {any} */ e) => sound.play('jump', e.x, e.y));
+app.events.on('land', (/** @type {any} */ e) => sound.play('land', e.x, e.y, e.hard ? 1.3 : Math.min(1, 0.4 + (e.fall ?? 0) / 60)));
 const page = /** @type {any} */ (globalThis).__px;
 if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; }   // the kits and the lights, for the checks
 app.start();

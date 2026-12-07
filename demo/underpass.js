@@ -6,8 +6,8 @@
 // cold light in it. Concrete piers stand in a row; water lies between them. Two more piers stand right in front of
 // the camera: walk behind one and the hero is hidden. Someone lived here: a mattress, a shopping cart, an oil drum
 // gone cold, a tarp strung from the deck. Behind the fence, beyond the piers, the city: the same towers, in the rain.
-// The right end is a wall with a shutter jammed half up: walk into it and the stairs go down to the underground
-// passage (docs place 5). The left end
+// The right end is a wall with a shutter jammed half up: walk into it and the apartment alley is behind it (docs
+// place 4). The left end
 // is the street.
 //
 // Same city, same materials (concrete, dead glass, a wet floor that mirrors, the four sign colours); what is this
@@ -186,11 +186,8 @@ const fenceStage = {
     const x0 = ENDWALL, w = pb.w - x0, top = DECK.bot;
     paintSurface(pb, shapeRect(x0, top, w, FLOOR - top), formRelief({ shape: shapeRect(x0, top, w, FLOOR - top), round: 2 }), { ramp: CONC, body: 2, pattern: patternOf('courses', { cell: [px(14), px(6)], seed: sd }), vary: 0.2, wear: { amount: 0.12 }, occ: OCC_CAST, seed: sd }, { z: zp - 0.02, ztest: false });
     const sx = x0 + 3, sw = w - 3, sy = Math.round(0.56 * pb.h);
-    const sb = FLOOR - px(34);   // the shutter is jammed half up: under it, the stairs down into the dark
+    const sb = FLOOR - px(34);   // the shutter is jammed half up: under it, the dark of the alley behind
     paintSurface(pb, shapeRect(sx, sb, sw, FLOOR - sb), formFlat(), { ramp: CONC, body: 0, occ: 0 }, { z: zp - 0.021, ztest: false });
-    /** @type {number[][]} */ const steps = [];
-    for (let k = 1; k < 6; k++) line(steps, sx + k * px(5), sb + k * px(5), pb.w, sb + k * px(5));
-    stroke(pb, steps, CONC, 1, zp - 0.0215);
     paintSurface(pb, shapeRect(sx, sy, sw, sb - sy), formFlat(), { ramp: METAL, body: 2, pattern: patternOf('boards', { cell: [sw, 3], seed: sd + 1 }), wear: { amount: 0.2 }, occ: 0, seed: sd + 1 }, { z: zp - 0.022, ztest: false });
     paintSurface(pb, shapeRect(sx, sb - 2, sw, 2), formPlane({ pitch: -40 }), { ramp: METAL, body: 3, occ: 0 }, { z: zp - 0.023, ztest: false });
     paintSurface(pb, shapeRect(x0, sy - 3, w, 3), formPlane({ pitch: 40 }), { ramp: CONC, body: 3, occ: 0 }, { z: zp - 0.024, ztest: false });
@@ -274,14 +271,14 @@ function standAt(x) {
 }
 
 /**
- * Under the overpass. `back`: the scene its left end leads to (the street); `next`: the one down the stairs under
- * the shutter at its right end (the underground passage).
+ * Under the overpass. `back`: the scene its left end leads to (the street); `next`: the one under the shutter at its
+ * right end (the apartment alley).
  * @param {string} back @param {string} [next] @returns {(app: any, data?: any) => any}
  */
 export function underpassScene(back, next) {
   return (/** @type {any} */ app, /** @type {any} */ data) => {
     const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, ...ART.stages, towerStage(S, B, B.seed), deckStage, fenceStage, pierStage, campStage, foreStage], view: [W, H], size: B.size, seed: B.seed });
-    const up = !!next && data?.from === next;   // back up the stairs: at the shutter, facing into the underpass
+    const up = !!next && data?.from === next;   // back through the shutter: at it, facing into the underpass
     const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(up ? ENDWALL - px(40) : X(plan.start[0]));
     const cam = createCamera({ viewW: W, viewH: H, seed });
     /** @type {any} */ const sim = { leaving: false };
@@ -325,7 +322,7 @@ export function underpassScene(back, next) {
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
       if (!sim.leaving && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'underpass' }); }
-      // at the shutter and still walking into it (the wall stops the body, so it is the input that says so): down the stairs
+      // at the shutter and still walking into it (the wall stops the body, so it is the input that says so): under it
       const into = (demo ? sim.pilot.input : input).axisX() > 0;
       if (!sim.leaving && next && into && sim.ctl.anim.x >= ENDWALL - END - 4) { sim.leaving = true; app.switchTo(next, { from: 'underpass' }); }
     };

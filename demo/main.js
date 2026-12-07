@@ -39,6 +39,7 @@ import { workshopScene } from './workshop.js';
 import { underpassScene } from './underpass.js';
 import { passageScene } from './passage.js';
 import { powerScene } from './power.js';
+import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -236,11 +237,11 @@ function level(app, data) {
   };
 }
 
-/** the game starts in the workshop (place 1); ?scene=street, underpass, passage or power opens that place straight away */
+/** the game starts in the workshop (place 1); ?scene=street, underpass, alley, passage or power opens that place straight away */
 const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
-const START = ['street', 'underpass', 'passage', 'power'].includes(ASKED) ? ASKED : 'workshop';
+const START = ['street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : 'workshop';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'passage'), passage: passageScene('underpass', 'power'), power: powerScene('passage') }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'alley'), alley: alleyScene('underpass', 'passage'), passage: passageScene('alley', 'power'), power: powerScene('passage') }, initial: START,
   // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
   input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;

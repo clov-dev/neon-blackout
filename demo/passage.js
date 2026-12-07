@@ -2,7 +2,7 @@
 // NEON BLACKOUT — place 5: the underground passage (docs/기획서.md §5). The second place built for a fight: long
 // and narrow.
 //
-// Down the stairs behind the overpass's shutter: a pedestrian passage under the road, three screens long. A low
+// Down the cellar steps at the end of the apartment alley: a pedestrian passage under the road, three screens long. A low
 // concrete ceiling with the pipe run along it, tiled walls gone grey with the line's stripe still on them, dead
 // lightboxes, a bench, a bin tipped over. Water does not fall here as rain: it leaks, in thin threads from cracks in
 // the ceiling, into puddles on a floor that still mirrors. The emergency lamps along the wall are dead but one, and
@@ -226,7 +226,7 @@ const END = Math.ceil(HERO.H / 2);
 const MAP = createTilemap(GRID, { inset: END });
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
 const WALK = { RUN_MAX: 64 };
-/** walk off the left end, up the stairs: back under the overpass */
+/** walk off the left end, up the steps: back into the alley */
 const EXIT_L = END + 10;
 
 /** the first standing place at or after column x @param {number} x */
@@ -237,7 +237,7 @@ function standAt(x) {
 }
 
 /**
- * The underground passage. `back`: the scene its left end leads to (under the overpass); `next`: the one behind
+ * The underground passage. `back`: the scene its left end leads to (up the steps to the alley); `next`: the one behind
  * the steel door at its right end (the power room).
  * @param {string} back @param {string} [next] @returns {(app: any, data?: any) => any}
  */

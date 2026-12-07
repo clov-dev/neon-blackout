@@ -1,0 +1,326 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  2,
+  1
+ ],
+ "start": [
+  0.04,
+  1
+ ],
+ "planes": [
+  "far"
+ ],
+ "backdrop": true,
+ "shapes": [
+  {
+   "id": "sky",
+   "plane": "sky",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "tone": "#1c1834",
+   "form": "flat"
+  },
+  {
+   "id": "skyline",
+   "plane": "far",
+   "outline": [
+    [
+     0,
+     0.3
+    ],
+    [
+     0.1,
+     0.3
+    ],
+    [
+     0.1,
+     0.2
+    ],
+    [
+     0.18,
+     0.2
+    ],
+    [
+     0.18,
+     0.28
+    ],
+    [
+     0.3,
+     0.28
+    ],
+    [
+     0.3,
+     0.16
+    ],
+    [
+     0.36,
+     0.16
+    ],
+    [
+     0.36,
+     0.26
+    ],
+    [
+     0.5,
+     0.26
+    ],
+    [
+     0.5,
+     0.18
+    ],
+    [
+     0.58,
+     0.18
+    ],
+    [
+     0.58,
+     0.3
+    ],
+    [
+     0.7,
+     0.3
+    ],
+    [
+     0.7,
+     0.14
+    ],
+    [
+     0.76,
+     0.14
+    ],
+    [
+     0.76,
+     0.24
+    ],
+    [
+     0.88,
+     0.24
+    ],
+    [
+     0.88,
+     0.2
+    ],
+    [
+     1,
+     0.2
+    ],
+    [
+     1,
+     0.6
+    ],
+    [
+     0,
+     0.6
+    ]
+   ],
+   "tone": "#262038",
+   "form": "relief",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.025
+   }
+  },
+  {
+   "id": "floor",
+   "plane": "play",
+   "box": [
+    0,
+    0.86,
+    1,
+    0.14
+   ],
+   "tone": "#2a2834",
+   "form": "flat",
+   "pattern": "tiles",
+   "reflect": 0.4,
+   "gloss": 0.7,
+   "role": "mass",
+   "cast": "slab"
+  },
+  {
+   "id": "stair_up",
+   "plane": "play",
+   "outline": [
+    [
+     0.20833,
+     0.85926
+    ],
+    [
+     0.3,
+     0.53333
+    ],
+    [
+     0.3,
+     0.59259
+    ],
+    [
+     0.225,
+     0.85926
+    ]
+   ],
+   "tone": "#34303e",
+   "form": "flat",
+   "cast": "slab"
+  },
+  {
+   "id": "walkway",
+   "plane": "play",
+   "box": [
+    0.3,
+    0.53333,
+    0.4,
+    0.02963
+   ],
+   "tone": "#34303e",
+   "form": "flat",
+   "cast": "slab"
+  },
+  {
+   "id": "stair_down",
+   "plane": "play",
+   "outline": [
+    [
+     0.7,
+     0.53333
+    ],
+    [
+     0.79167,
+     0.85926
+    ],
+    [
+     0.775,
+     0.85926
+    ],
+    [
+     0.7,
+     0.59259
+    ]
+   ],
+   "tone": "#34303e",
+   "form": "flat",
+   "cast": "slab"
+  },
+  {
+   "id": "endwall",
+   "plane": "play",
+   "box": [
+    0.975,
+    0.2,
+    0.025,
+    0.66
+   ],
+   "tone": "#2a2636",
+   "form": "flat",
+   "cast": "slab"
+  },
+  {
+   "id": "screen",
+   "plane": "play",
+   "box": [
+    0.46,
+    0.24,
+    0.08,
+    0.11
+   ],
+   "tone": "#2ee6ff",
+   "form": "flat",
+   "role": "light",
+   "emis": 110,
+   "cast": "none"
+  },
+  {
+   "id": "pipe_fore",
+   "plane": "fore",
+   "box": [
+    0.16,
+    0,
+    0.02,
+    1
+   ],
+   "tone": "#100e1a",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 100,
+   "elevation": 65,
+   "behind": false,
+   "color": "#6a74a8",
+   "intensity": 0.4
+  },
+  "fill": {
+   "near": 0.4,
+   "far": 0.38
+  },
+  "haze": {
+   "color": "#2e2846",
+   "from": 0.2,
+   "to": 0.7
+  },
+  "lamps": [
+   {
+    "x": 0.5,
+    "y": 0.3,
+    "radius": 0.4,
+    "color": "#2ee6ff",
+    "plane": "play"
+   },
+   {
+    "x": 0.83,
+    "y": 0.42,
+    "radius": 0.14,
+    "color": "#ffb040",
+    "plane": "play"
+   },
+   {
+    "x": 0.12,
+    "y": 0.62,
+    "radius": 0.16,
+    "color": "#ff3c8c",
+    "plane": "play"
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.86,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "stairs",
+   "box": [
+    0.2,
+    0.5,
+    0.6,
+    0.36
+   ],
+   "shape": "walkway"
+  },
+  {
+   "name": "screen",
+   "box": [
+    0.44,
+    0.2,
+    0.12,
+    0.18
+   ],
+   "shape": "screen"
+  }
+ ]
+}

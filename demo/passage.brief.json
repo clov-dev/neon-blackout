@@ -1,0 +1,201 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  3,
+  1
+ ],
+ "start": [
+  0.04,
+  1
+ ],
+ "planes": [
+  "back"
+ ],
+ "backdrop": false,
+ "shapes": [
+  {
+   "id": "wall",
+   "plane": "back",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "tone": "#2a2536",
+   "form": "relief",
+   "pattern": "tiles"
+  },
+  {
+   "id": "ceiling",
+   "plane": "play",
+   "box": [
+    0,
+    0,
+    1,
+    0.28
+   ],
+   "tone": "#1e1b28",
+   "form": "flat",
+   "pattern": "panels",
+   "cast": "slab"
+  },
+  {
+   "id": "floor",
+   "plane": "play",
+   "box": [
+    0,
+    0.82,
+    1,
+    0.18
+   ],
+   "tone": "#2a2834",
+   "form": "flat",
+   "pattern": "tiles",
+   "reflect": 0.4,
+   "gloss": 0.7,
+   "role": "mass",
+   "cast": "slab"
+  },
+  {
+   "id": "door",
+   "plane": "play",
+   "box": [
+    0.975,
+    0.28,
+    0.025,
+    0.54
+   ],
+   "tone": "#24222c",
+   "form": "relief",
+   "pattern": "panels",
+   "cast": "slab"
+  },
+  {
+   "id": "exit_sign",
+   "plane": "play",
+   "box": [
+    0.5,
+    0.4,
+    0.035,
+    0.05
+   ],
+   "tone": "#ff3c8c",
+   "form": "flat",
+   "role": "light",
+   "emis": 110,
+   "cast": "none"
+  },
+  {
+   "id": "col_fore_a",
+   "plane": "fore",
+   "box": [
+    0.36,
+    0,
+    0.03,
+    1
+   ],
+   "tone": "#100e1a",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  },
+  {
+   "id": "col_fore_b",
+   "plane": "fore",
+   "box": [
+    0.78,
+    0,
+    0.03,
+    1
+   ],
+   "tone": "#100e1a",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 100,
+   "elevation": 60,
+   "behind": false,
+   "color": "#6a6488",
+   "intensity": 0.3
+  },
+  "fill": {
+   "near": 0.44,
+   "far": 0.36
+  },
+  "haze": {
+   "color": "#221e30",
+   "from": 0.4,
+   "to": 0.8
+  },
+  "lamps": [
+   {
+    "x": 0.517,
+    "y": 0.5,
+    "radius": 0.34,
+    "color": "#ff3c8c",
+    "plane": "play"
+   },
+   {
+    "x": 0.21,
+    "y": 0.4,
+    "radius": 0.16,
+    "color": "#ffb040",
+    "plane": "play"
+   },
+   {
+    "x": 0.025,
+    "y": 0.6,
+    "radius": 0.2,
+    "color": "#8090b8",
+    "plane": "play"
+   },
+   {
+    "x": 0.985,
+    "y": 0.42,
+    "radius": 0.2,
+    "color": "#b060ff",
+    "plane": "play"
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.82,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "exit",
+   "box": [
+    0.44,
+    0.34,
+    0.15,
+    0.48
+   ],
+   "shape": "exit_sign"
+  },
+  {
+   "name": "corridor",
+   "box": [
+    0,
+    0.34,
+    1,
+    0.48
+   ],
+   "shape": "wall"
+  }
+ ]
+}

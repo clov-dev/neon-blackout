@@ -6,7 +6,8 @@
 // cold light in it. Concrete piers stand in a row; water lies between them. Two more piers stand right in front of
 // the camera: walk behind one and the hero is hidden. Someone lived here: a mattress, a shopping cart, an oil drum
 // gone cold, a tarp strung from the deck. Behind the fence, beyond the piers, the city: the same towers, in the rain.
-// The right end is a wall with a shutter pulled down (the underground passage, place 4, is behind it). The left end
+// The right end is a wall with a shutter jammed half up: walk into it and the stairs go down to the underground
+// passage (docs place 5). The left end
 // is the street.
 //
 // Same city, same materials (concrete, dead glass, a wet floor that mirrors, the four sign colours); what is this
@@ -185,7 +186,13 @@ const fenceStage = {
     const x0 = ENDWALL, w = pb.w - x0, top = DECK.bot;
     paintSurface(pb, shapeRect(x0, top, w, FLOOR - top), formRelief({ shape: shapeRect(x0, top, w, FLOOR - top), round: 2 }), { ramp: CONC, body: 2, pattern: patternOf('courses', { cell: [px(14), px(6)], seed: sd }), vary: 0.2, wear: { amount: 0.12 }, occ: OCC_CAST, seed: sd }, { z: zp - 0.02, ztest: false });
     const sx = x0 + 3, sw = w - 3, sy = Math.round(0.56 * pb.h);
-    paintSurface(pb, shapeRect(sx, sy, sw, FLOOR - sy), formFlat(), { ramp: METAL, body: 2, pattern: patternOf('boards', { cell: [sw, 3], seed: sd + 1 }), wear: { amount: 0.2 }, occ: 0, seed: sd + 1 }, { z: zp - 0.022, ztest: false });
+    const sb = FLOOR - px(34);   // the shutter is jammed half up: under it, the stairs down into the dark
+    paintSurface(pb, shapeRect(sx, sb, sw, FLOOR - sb), formFlat(), { ramp: CONC, body: 0, occ: 0 }, { z: zp - 0.021, ztest: false });
+    /** @type {number[][]} */ const steps = [];
+    for (let k = 1; k < 6; k++) line(steps, sx + k * px(5), sb + k * px(5), pb.w, sb + k * px(5));
+    stroke(pb, steps, CONC, 1, zp - 0.0215);
+    paintSurface(pb, shapeRect(sx, sy, sw, sb - sy), formFlat(), { ramp: METAL, body: 2, pattern: patternOf('boards', { cell: [sw, 3], seed: sd + 1 }), wear: { amount: 0.2 }, occ: 0, seed: sd + 1 }, { z: zp - 0.022, ztest: false });
+    paintSurface(pb, shapeRect(sx, sb - 2, sw, 2), formPlane({ pitch: -40 }), { ramp: METAL, body: 3, occ: 0 }, { z: zp - 0.023, ztest: false });
     paintSurface(pb, shapeRect(x0, sy - 3, w, 3), formPlane({ pitch: 40 }), { ramp: CONC, body: 3, occ: 0 }, { z: zp - 0.024, ztest: false });
     stains(pb, sx, pb.w, sy, px(18), sd + 2, zp - 0.024, RUST, 1);
     paintSurface(pb, shapeRect(x0 + (w >> 1) - 3, sy - px(10), 6, 3), formRound({ of: 'cylinderX', box: [x0 + (w >> 1) - 3, sy - px(10), 6, 3] }), { ramp: GLASS, body: 2, occ: 0, light: { gloss: 0.8 } }, { z: zp - 0.024, ztest: false });
@@ -267,21 +274,24 @@ function standAt(x) {
 }
 
 /**
- * Under the overpass. `back`: the scene its left end leads to (the street).
- * @param {string} back @returns {(app: any, data?: any) => any}
+ * Under the overpass. `back`: the scene its left end leads to (the street); `next`: the one down the stairs under
+ * the shutter at its right end (the underground passage).
+ * @param {string} back @param {string} [next] @returns {(app: any, data?: any) => any}
  */
-export function underpassScene(back) {
+export function underpassScene(back, next) {
   return (/** @type {any} */ app, /** @type {any} */ data) => {
     const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, ...ART.stages, towerStage(S, B, B.seed), deckStage, fenceStage, pierStage, campStage, foreStage], view: [W, H], size: B.size, seed: B.seed });
-    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(X(plan.start[0]));
+    const up = !!next && data?.from === next;   // back up the stairs: at the shutter, facing into the underpass
+    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(up ? ENDWALL - px(40) : X(plan.start[0]));
     const cam = createCamera({ viewW: W, viewH: H, seed });
     /** @type {any} */ const sim = { leaving: false };
     sim.reset = () => {
       sim.world = createMoverWorld(MAP);
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ t, /** @type {any} */ e) => app.events.emit(t, e) });
       sim.dash = createDash(sim.ctl);
-      sim.pilot = createPilot(sim.ctl, [{ to: ENDWALL - px(30) }]);
-      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
+      sim.pilot = createPilot(sim.ctl, [{ to: ENDWALL + 8 }]);
+      if (up) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
+      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, up ? -1 : 1);
       sim.wind = createWind({ x: 0.15, gust: 0.2, seed });
       ENV.areas.length = 0;
       sim.ps = createParticles({ capacity: 256, seed });
@@ -315,6 +325,9 @@ export function underpassScene(back) {
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
       if (!sim.leaving && back && sim.ctl.anim.x <= EXIT_L && sim.ctl.anim.vx < 0) { sim.leaving = true; app.switchTo(back, { from: 'underpass' }); }
+      // at the shutter and still walking into it (the wall stops the body, so it is the input that says so): down the stairs
+      const into = (demo ? sim.pilot.input : input).axisX() > 0;
+      if (!sim.leaving && next && into && sim.ctl.anim.x >= ENDWALL - END - 4) { sim.leaving = true; app.switchTo(next, { from: 'underpass' }); }
     };
     sim.reset();
     return {

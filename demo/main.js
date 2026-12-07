@@ -37,6 +37,7 @@ import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage, homeStage, HOME_LAMP } from './scene-art.js';
 import { workshopScene } from './workshop.js';
 import { underpassScene } from './underpass.js';
+import { passageScene } from './passage.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -234,11 +235,11 @@ function level(app, data) {
   };
 }
 
-/** the game starts in the workshop (place 1); ?scene=street or ?scene=underpass opens place 2 or 3 straight away */
+/** the game starts in the workshop (place 1); ?scene=street, underpass or passage opens that place straight away */
 const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
-const START = ['street', 'underpass'].includes(ASKED) ? ASKED : 'workshop';
+const START = ['street', 'underpass', 'passage'].includes(ASKED) ? ASKED : 'workshop';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street') }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street', 'passage'), passage: passageScene('underpass') }, initial: START,
   // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
   input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;

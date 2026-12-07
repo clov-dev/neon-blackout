@@ -303,9 +303,10 @@ function standAt(x) {
  * @param {string} next @returns {(app: any) => any}
  */
 export function workshopScene(next) {
-  return (app) => {
+  return (/** @type {any} */ app, /** @type {any} */ data) => {
+    const back = data?.from === next;   // back from the street: in by the door, facing into the room
     const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, wallStage, ceilingStage, shelfStage, roomStage, benchStage, foreStage], view: [W, H], size: B.size, seed: B.seed });
-    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(X(plan.start[0]));
+    const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(back ? DOOR_X - px(30) : X(plan.start[0]));
     const cam = createCamera({ viewW: W, viewH: H, seed });
     /** @type {any} */ const sim = { leaving: false };
     sim.reset = () => {
@@ -313,7 +314,8 @@ export function workshopScene(next) {
       sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ t, /** @type {any} */ e) => app.events.emit(t, e) });
       sim.dash = createDash(sim.ctl);
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
-      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
+      if (back) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
+      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, back ? -1 : 1);
       sim.wind = createWind({ x: 0, gust: 0, seed });
       ENV.areas.length = 0;
       sim.ps = createParticles({ capacity: 128, seed });
@@ -340,7 +342,7 @@ export function workshopScene(next) {
       sim.life.update(dt, cam);
       sim.ps.update(dt, sim.col, sim.wind.sample);
       cam.update(dt, sim.ctl.body);
-      if (!sim.leaving && next && sim.ctl.anim.x >= DOOR_X) { sim.leaving = true; app.switchTo(next); }
+      if (!sim.leaving && next && sim.ctl.anim.x >= DOOR_X && sim.ctl.anim.vx > 0) { sim.leaving = true; app.switchTo(next, { from: 'workshop' }); }
     };
     sim.reset();
     // the answering machine's light: on half a second, off one and a half (a message is waiting)

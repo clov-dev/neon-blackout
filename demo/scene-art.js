@@ -17,7 +17,7 @@
 import {
   hash2, rampFrom, shapeRect, shapeFn, formFlat, formPlane, formRelief, formRound, paintSurface, patternOf, OCC_CAST,
 } from './engine/pixelcore.js';
-import { CONC, GLASS, WARM, METAL, SIGN_LOOK, signBox } from './art.js';
+import { CONC, GLASS, WARM, METAL, NEON, SIGN_LOOK, signBox } from './art.js';
 
 // ---- ramps (dark -> light) ------------------------------------------------------------------------------------
 export const RUST = rampFrom([0x160c0a, 0x2e1812, 0x4a281c, 0x6a3c28], 4);
@@ -428,6 +428,49 @@ export function signMountStage(S, B, plan, seed) {
         stroke(pb, cable, BAG, 1, zs + 0.002);
         void sd;
       }
+    },
+  };
+}
+
+// ---- the workshop's front: where the street begins ------------------------------------------------------------------
+/**
+ * The owner's shop at the street's left end: a narrow brick front, the old sign over the door gone dark, the door
+ * ajar with the work lamp's amber in the gap (the plan's lamp there is that light), a step. Walk into it: the workshop.
+ * @param {any} S @param {any} B @param {any} plan @param {number} seed
+ * @returns {import('./engine/world/bake.js').StageDef}
+ */
+/** the front's box on the play plane, in shares of the street (not a plan shape: its tone would cost palette) */
+export const HOME_BOX = [0, 0.4, 0.072, 0.49];
+/** where its door's light sits (shares) */
+export const HOME_LAMP = { x: 0.02, y: 0.8, radius: 0.12 };
+export function homeStage(S, B, plan, seed) {
+  const px = S.px;
+  return {
+    name: 'art:home', paint(ctx) {
+      const layer = B.layerOf.play, pb = ctx.layers[layer];
+      if (!pb) return;
+      const z = ctx.defs[layer].z, b = HOME_BOX, sd = seed + 313;
+      const x1 = Math.round((b[0] + b[2]) * pb.w), y0 = Math.round(b[1] * pb.h), gy = Math.floor((0.89 * pb.h) / 8) * 8;
+      const wall = shapeRect(0, y0, x1, gy - y0);
+      paintSurface(pb, wall, formRelief({ shape: wall, round: 2 }), { ramp: CONC, body: 2, pattern: patternOf('courses', { cell: [px(12), px(5)], seed: sd }), vary: 0.25, wear: { amount: 0.1 }, occ: OCC_CAST, seed: sd }, { z, ztest: false });
+      paintSurface(pb, shapeRect(0, y0, x1 + 3, 3), formPlane({ pitch: 55 }), { ramp: CONC, body: 3, occ: OCC_CAST }, { z: z - 0.002, ztest: false });
+      stains(pb, 0, x1, y0 + 3, px(16), sd, z - 0.004);
+      // a high window, boarded
+      const wx = Math.round(x1 * 0.55), wy = y0 + px(10), ww = px(14), wh = px(16);
+      paintSurface(pb, shapeRect(wx - 1, wy - 1, ww + 2, wh + 2), formFlat(), { ramp: CONC, body: 0, occ: OCC_CAST }, { z: z - 0.004, ztest: false });
+      paintSurface(pb, shapeFn(wx, wy, ww, wh, (x, y) => ((y - wy) % 4 < 3 ? 1 : 0)), formFlat(), { ramp: PLY, body: 2, pattern: patternOf('boards', { cell: [px(10), 3], seed: sd }), vary: 0.4, occ: 0, seed: sd }, { z: z - 0.006, ztest: false });
+      // the door: frame, the amber of the lamp inside in the gap, the slab swung in
+      const dx = px(10), dw = px(22), dh = px(40), dy = gy - dh;
+      paintSurface(pb, shapeRect(dx - 2, dy - 2, dw + 4, dh + 2), formRelief({ shape: shapeRect(dx - 2, dy - 2, dw + 4, dh + 2), round: 1 }), { ramp: CONC, body: 3, occ: OCC_CAST }, { z: z - 0.004, ztest: false });
+      paintSurface(pb, shapeRect(dx, dy, dw, dh), formFlat(), { ramp: WARM, body: 0, emis: 70, occ: 0 }, { z: z - 0.006, ztest: false });
+      paintSurface(pb, shapeRect(dx + px(5), dy, dw - px(5), dh), formPlane({ yaw: -25 }), { ramp: METAL, body: 2, pattern: patternOf('panels', { cell: [dw, px(14)], seed: sd }), wear: { amount: 0.15 }, occ: 0, seed: sd }, { z: z - 0.008, ztest: false });
+      paintSurface(pb, shapeRect(dx - 3, gy - 2, dw + 6, 2), formPlane({ pitch: 60 }), { ramp: CONC, body: 3, occ: OCC_CAST }, { z: z - 0.01, ztest: false });
+      // the shop's own sign over the door, its tubes dark
+      const sx = dx - 2, sy = dy - px(18), sw = dw + px(12), sh = px(12);
+      paintSurface(pb, shapeRect(sx, sy, sw, sh), formRelief({ shape: shapeRect(sx, sy, sw, sh), round: 1 }), { ramp: METAL, body: 1, occ: 0 }, { z: z - 0.01, ztest: false });
+      /** @type {number[][]} */ const tube = [];
+      for (let k = 0; k < 3; k++) { const gx = sx + 4 + k * Math.round((sw - 8) / 3), gw = Math.round((sw - 8) / 3) - 3; line(tube, gx, sy + 3, gx, sy + sh - 4); line(tube, gx, sy + (k % 2 ? 3 : sh - 4), gx + gw, sy + (k % 2 ? 3 : sh - 4)); line(tube, gx + gw, sy + 3, gx + gw, sy + ((sh - 1) >> 1)); }
+      stroke(pb, tube, NEON.amber, 0, z - 0.012);
     },
   };
 }

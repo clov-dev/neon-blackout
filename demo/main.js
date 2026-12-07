@@ -34,8 +34,9 @@ import {
   shapeOf, formOf, materialOf, mixRamps, createReflection,
 } from './engine/pixelcore.js';
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './art.js';
-import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage } from './scene-art.js';
+import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage, homeStage, HOME_LAMP } from './scene-art.js';
 import { workshopScene } from './workshop.js';
+import { underpassScene } from './underpass.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -119,11 +120,20 @@ function standAt(x) {
  * The running game, built fresh on every reset (same seed = the same run again).
  * @param {any} app
  */
-function createSim(app) {
-  const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(B.start[0]), goal = GRID.pxW - px(40);
+/** walk past these and the scene changes: the workshop's door at the left end, the way under the overpass at the right */
+const EXIT_L = END + 10, EXIT_R = GRID.pxW - END - 10;
+
+/**
+ * @param {any} app @param {{ from?: string }} [data] where the hero comes from: 'workshop' (its door, the left end),
+ *   'underpass' (the right end, facing left), or nothing (the plan's start)
+ */
+function createSim(app, data) {
+  const from = data?.from, face = from === 'underpass' ? -1 : 1;
+  const sx0 = from === 'underpass' ? GRID.pxW - px(44) : from === 'workshop' ? px(46) : B.start[0];
+  const seed = app.seed, demo = !!app.param('demo', false), [sx, sy] = standAt(sx0), goal = GRID.pxW;
   const cam = createCamera({ viewW: W, viewH: H, seed });
   const sim = {
-    cam, goal, done: false, stuck: 0,
+    cam, goal, done: false, stuck: 0, leaving: false,
     world: /** @type {any} */ (null), ctl: /** @type {any} */ (null), pilot: /** @type {any} */ (null),
     life: /** @type {any} */ (null), wind: /** @type {any} */ (null), ps: /** @type {any} */ (null), col: /** @type {any} */ (null), refl: /** @type {any} */ (null),
     reset() {
@@ -133,7 +143,9 @@ function createSim(app) {
       sim.dash = createDash(sim.ctl);
       sim.pilot = createPilot(sim.ctl, [{ to: goal }], { onEvent: (/** @type {string} */ type) => { if (type === 'stuck') sim.stuck++; } });
       sim.done = false; sim.stuck = 0;
-      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, 1);
+      if (face < 0) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
+      HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, face);
+      sim.leaving = false;
       // ONE wind and ONE manager for everything alive: add blades, hangers, critters, weather here (life.add)
       sim.wind = createWind({ x: S.len(10), gust: S.len(16), seed });
       ENV.areas.length = 0;
@@ -145,6 +157,8 @@ function createSim(app) {
         const { name, color, intensity, soft } = LIGHTS[i];
         sim.life.add(createLamp({ x: l.x, y: l.y, color, intensity, soft, radius: l.radius, model: 'neon', important: i === 0, name, seed: seed + i, ...(plane ? { plane } : {}) }));
       }
+      // the workshop's door, ajar: the work lamp inside, steady and warm (amber, so the palette already holds its tones)
+      sim.life.add(createLamp({ x: Math.round(HOME_LAMP.x * GRID.pxW), y: Math.round(HOME_LAMP.y * GRID.pxH), color: hexToLinear(NEON.amber[2]), intensity: 0.45, soft: true, radius: Math.round(HOME_LAMP.radius * GRID.pxH), model: 'steady', name: 'home', seed: seed + 99 }));
       // the wet street mirrors what stands on the play band, and each neon lamp lays its streak on it
       const gTop = Math.round(plan.light.mirrors[0].line * GRID.pxH);
       sim.refl = sim.life.add(createReflection({ axis: 'y', line: gTop, x: 0, y: gTop, w: GRID.pxW, h: GRID.pxH - gTop,
@@ -161,7 +175,10 @@ function createSim(app) {
       if (demo) pilot.update(dt);
       ctl.update(dt, sim.dash.update(demo ? pilot.input : input, ctl.anim));
       if (ctl.body.y > GRID.pxH + px(40)) { ctl.body.x = sx - 4; ctl.body.y = sy - 16; }   // fell out of the world: back to the start
-      if (ctl.anim.x >= goal) sim.done = true;
+      if (ctl.anim.x >= EXIT_R) sim.done = true;
+      // the ends of the street are ways out: back into the workshop, on under the overpass
+      if (!sim.leaving && ctl.anim.x <= EXIT_L && ctl.anim.vx < 0) { sim.leaving = true; app.switchTo('workshop', { from: 'street' }); }
+      if (!sim.leaving && ctl.anim.x >= EXIT_R && ctl.anim.vx > 0) { sim.leaving = true; app.switchTo('underpass', { from: 'street' }); }
       HERO.update(dt, ctl.anim, wind.sample, sim.dash.k);                  // the figure reads the controller; it never moves it
       life.actor(ctl.body, ctl.anim.vx, ctl.anim.vy);          // the hero parts and bumps things this tick
       life.update(dt, cam);
@@ -178,10 +195,11 @@ function createSim(app) {
 let lifeStats = () => /** @type {any} */ (null);
 
 /** @param {any} app */
-function level(app) {
-  const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
+/** @param {any} app @param {any} [data] */
+function level(app, data) {
+  const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), homeStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
     signStage(S, B, plan, B.seed), signMountStage(S, B, plan, B.seed), pillarStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
-  const sim = createSim(app);
+  const sim = createSim(app, data);
   lifeStats = () => sim.life.stats;
   return {
     camera: sim.cam,
@@ -216,10 +234,11 @@ function level(app) {
   };
 }
 
-/** the game starts in the workshop (place 1); ?scene=street opens the street (place 2) straight away */
-const START = new URLSearchParams(location.search).get('scene') === 'street' ? 'street' : 'workshop';
+/** the game starts in the workshop (place 1); ?scene=street or ?scene=underpass opens place 2 or 3 straight away */
+const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
+const START = ['street', 'underpass'].includes(ASKED) ? ASKED : 'workshop';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { workshop: workshopScene('street'), street: level, underpass: underpassScene('street') }, initial: START,
   // A/D or ←/→ walk; W, ↑, Space, Z or K jump (W and ↑ added to the preset, which binds them to 'up' only)
   input: { preset: 'platformer', extraKeys: { KeyW: ['up', 'jump'], ArrowUp: ['up', 'jump'] } }, rendererOptions: { depth: B.stack.depth }, audio: { manifest: {}, storageKey: 'game.audio' } });
 const page = /** @type {any} */ (globalThis).__px;

@@ -35,7 +35,7 @@ import {
 } from './engine/pixelcore.js';
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, towerStage, signStage } from './art.js';
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage } from './scene-art.js';
-import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, TUBE } from './hero.js';
+import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const [W, H] = plan.size, S = setFrame(W, H), px = S.px;      // every default length follows the plan's frame
 
@@ -57,7 +57,7 @@ const GBODY = Math.min(GROUND.length - 2, Math.max(1, slab?.material.body ?? GRO
 // The hero's tube is a light too (sick green): the street and the hero's own shell hold its tones.
 const NEON_LIGHTS = Object.values(NEON).map((r) => hexToLinear(r[2]));
 const LIT = mixRamps([CONC, METAL], NEON_LIGHTS, { fill: 0.1 });
-const LIT_HERO = mixRamps([CLOAK, SHELL, CONC, PLY, RUST], [hexToLinear(TUBE[1]), ...NEON_LIGHTS], { fill: 0.1 });
+const LIT_HERO = mixRamps([CLOAK, SHELL, LEGS, CONC, PLY, RUST], [hexToLinear(TUBE[1]), ...NEON_LIGHTS], { fill: 0.1 });
 const RAIN = rampFrom([0x2a3048, 0x4a5878, 0x8090b8], 3);
 registerPalette('plan', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, RAIN] }));
 
@@ -102,6 +102,8 @@ const HERO_H = HERO.H;
 /** the side walls stand half the hero's height inside the world: the figure (a stride wider than its body) stays whole in the frame */
 const END = Math.ceil(HERO_H / 2);
 const MAP = createTilemap(GRID, { inset: END });
+/** the robot walks (hero.js: 12 px steps, about four a second); the engine's default 120 px/s is a sprint */
+const WALK = { RUN_MAX: 50 };
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);   // what a replay with nobody at the keys reads
 
 /** the first standing place at or after column x: [x, y of the ground's top] @param {number} x */
@@ -124,7 +126,7 @@ function createSim(app) {
     life: /** @type {any} */ (null), wind: /** @type {any} */ (null), ps: /** @type {any} */ (null), col: /** @type {any} */ (null), refl: /** @type {any} */ (null),
     reset() {
       sim.world = createMoverWorld(MAP);
-      sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { onEvent: (/** @type {string} */ type, /** @type {any} */ e) => app.events.emit(type, e) });
+      sim.ctl = createPlatformer(sim.world, sx - 4, sy - 16, { feel: WALK, onEvent: (/** @type {string} */ type, /** @type {any} */ e) => app.events.emit(type, e) });
       // the route: walk to the far end (gaps and low walls are jumped). REPLACE with the level's own steps
       sim.pilot = createPilot(sim.ctl, [{ to: goal }], { onEvent: (/** @type {string} */ type) => { if (type === 'stuck') sim.stuck++; } });
       sim.done = false; sim.stuck = 0;

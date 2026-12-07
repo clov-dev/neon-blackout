@@ -18,6 +18,8 @@ import { liveStyle, rampFrom, hexToLinear, hash2, Z } from './engine/pixelcore.j
 // ---- tones (dark -> light) -----------------------------------------------------------------------------------------
 export const CLOAK = rampFrom([0x0b0910, 0x15111b, 0x211b29, 0x30283a], 4);
 export const SHELL = rampFrom([0x121219, 0x22222d, 0x363644, 0x50505e], 4);
+/** the legs: bare steel, a step lighter than the shell, so each step reads under the cloak in the dark street */
+export const LEGS = rampFrom([0x2a2a36, 0x464656, 0x6a6a7c, 0x9494a6], 4);
 export const EYE = rampFrom([0x7a5e3c, 0xd8b47c, 0xfff0d2], 3);
 export const TUBE = rampFrom([0x2c4a22, 0x76b44c, 0xc6ee8a], 3);
 /** a glow over the night: the tones the bloom makes between the dark behind the hero and its tube or eye. Without
@@ -28,12 +30,15 @@ const mix = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number
 };
 const NIGHT = [0x0e0c18, 0x1c1834, 0x2a2440];
 export const GLOW = [TUBE[1], EYE[1]].flatMap((g) => NIGHT.map((n) => rampFrom([n, mix(n, g, 0.18), mix(n, g, 0.36), mix(n, g, 0.55)], 4)));
-export const HERO_RAMPS = [CLOAK, SHELL, EYE, TUBE, ...GLOW];
+export const HERO_RAMPS = [CLOAK, SHELL, LEGS, EYE, TUBE, ...GLOW];
 /** the tube's light (linear rgb): it lights the hero's feet and whatever it walks past */
 const TUBE_LIGHT = hexToLinear(TUBE[1]);
 
 /** the hero's height, px (head top to feet) */
 const H = 24;
+/** the walk: hips this far above the feet, a thigh and a shin of LEG px, CYCLE px of travel per two steps, feet
+ * reaching HALF px ahead of and behind the hip. 12 px a step at the walk speed in main.js is about four steps a second. */
+const HIP = -8, LEG = 5, CYCLE = 24, HALF = 6;
 
 /**
  * @param {{ seed?: number, z?: number }} [o]
@@ -43,7 +48,7 @@ export function createRobotHero(o = {}) {
   const S_BODY = liveStyle({ z, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
   const S_EYE = liveStyle({ z, occ: 0, emis: 108, emisGI: 0, outline: null, shade: 'flat' });
   const S_TUBE = liveStyle({ z, occ: 0, emis: 100, emisGI: 0, outline: null, shade: 'flat' });
-  const L = { x: 0, y: 0, color: TUBE_LIGHT, intensity: 0.35, radius: 28, kind: 'spark', name: 'hero-tube' };
+  const L = { x: 0, y: 0, color: TUBE_LIGHT, intensity: 0.32, radius: 30, kind: 'point', soft: true, name: 'hero-tube' };
 
   // state: place, facing, gait distance, timers; the cloak's hem as a held, sprung offset
   const st = {
@@ -71,6 +76,27 @@ export function createRobotHero(o = {}) {
     if (w <= 0 || h <= 0) return;
     const x = st.f > 0 ? st.x + lx : st.x - lx - w;
     B.rect(x, st.y + ly, w, h, c);
+  };
+
+  /** a 2 px stroke from (x0, y0) to (x1, y1), local px */
+  const seg = (/** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1, /** @type {number} */ c) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i++) rect(Math.round(x0 + ((x1 - x0) * i) / n), Math.round(y0 + ((y1 - y0) * i) / n), 2, 1, c);
+  };
+  /**
+   * One leg from the hip (hx, hy) to the foot at (fx, ground + fy): thigh and shin of LEG px, the knee bent forward,
+   * a foot pointing forward. c: the leg, k: the knee and the foot's top.
+   */
+  const leg = (/** @type {number} */ hx, /** @type {number} */ hy, /** @type {number} */ fx, /** @type {number} */ fy, /** @type {number} */ c, /** @type {number} */ k) => {
+    const ax = fx, ay = fy - 1, dx = ax - hx, dy = ay - hy, d = Math.min(Math.hypot(dx, dy), LEG * 2 - 0.01) || 1;
+    const h = Math.sqrt(Math.max(0, LEG * LEG - (d / 2) * (d / 2)));
+    let nx = -dy / d, ny = dx / d;
+    if (nx < 0) { nx = -nx; ny = -ny; }                    // the knee bends forward
+    const kx = Math.round(hx + dx / 2 + nx * h), ky = Math.round(hy + dy / 2 + ny * h);
+    seg(hx, hy, kx, ky, c);
+    seg(kx, ky, ax, ay, c);
+    rect(kx, ky, 2, 1, k);
+    rect(ax, ay, 3, 1, k);
   };
 
   const hero = {
@@ -109,33 +135,40 @@ export function createRobotHero(o = {}) {
     /** @param {any} r the frame (r.batch; r.addLight when the renderer gives one) */
     draw(r) {
       B = r.batch;
-      const run = st.state === 'run', air = st.air;
-      // gait: 4 held poses per 14 px of travel; idle: a servo settle of 1 px for 10 ticks every 80
-      const ph = Math.floor((st.dist / 14) * 4) & 3;
-      const bob = air ? 0 : st.land > 0 ? 1 : run ? (ph & 1 ? -1 : 0) : (st.tick % 80 < 10 ? 1 : 0);
-      const top = -H + bob;               // head top
-      const legL = air ? 3 : st.land > 0 ? 4 : 5;
+      const walk = st.state === 'run', air = st.air;
+      // ---- the legs: a walk cycle driven by distance (CYCLE px = two steps), read in 8 held poses so each foot
+      // plants, slides back under the body while it carries it, lifts and swings through: one step at a time.
+      // Each leg is a thigh and a shin of LEG px with a knee that bends forward (two-bone reach from the hip).
+      /** feet [front x, front y, back x, back y], local px from each hip's x and from the ground */
+      let ff = 2, fy = 0, bf = -2, by = 0, bob = 0;
+      if (air) { ff = 3; fy = -4; bf = -2; by = -1; }
+      else if (st.land > 0) { ff = 3; bf = -3; bob = 1; }
+      else if (walk) {
+        const p = (Math.floor(((st.dist / CYCLE) % 1) * 8) + 0.5) / 8;
+        const foot = (/** @type {number} */ q) => {
+          q = q % 1;
+          if (q < 0.5) return [Math.round(HALF - (q / 0.5) * 2 * HALF), 0];
+          const s = (q - 0.5) / 0.5;
+          return [Math.round(-HALF + s * 2 * HALF), -Math.round(3 * Math.sin(Math.PI * s))];
+        };
+        [ff, fy] = foot(p); [bf, by] = foot(p + 0.5);
+        bob = Math.abs(ff) >= HALF - 1 && Math.abs(bf) >= HALF - 1 ? 1 : 0;   // both feet down and spread: the hips sink
+      } else bob = st.tick % 80 < 10 ? 1 : 0;                               // idle: a servo settle
+      const top = -H + bob, hipY = HIP + bob;
 
       B.style(S_BODY);
-      // legs (the far one darker), feet pointing forward
-      const swing = run ? (ph === 0 ? 1 : ph === 2 ? -1 : 0) : 0;
-      const lift = run && (ph & 1) ? 1 : 0;
-      const legs = /** @type {[number, number, number][]} */ ([[-3 - swing, SHELL[0], 0], [1 + swing, SHELL[1], lift]]);
-      for (const [lx, c, up] of legs) {
-        const ly = air ? -legL - 2 : -legL - up;
-        rect(lx, ly, 2, legL, c);
-        rect(lx, ly + legL - 1, 3, 1, c === SHELL[1] ? SHELL[2] : SHELL[1]);
-      }
+      leg(-1, hipY, -1 + bf, by, LEGS[1], LEGS[2]);
       // the torso under the cloak (only its front shows through the opening)
-      rect(-2, top + 8, 6, 11 - bob, SHELL[1]);
-      rect(3, top + 9, 1, 9, SHELL[2]);
-      // the cloak: shoulders to a hem that trails and lifts; a ragged edge that belongs to the cloth, never to the frame
-      const cTop = top + 7, hemF = -legL + (air ? -1 : 0), hemB = -1 - st.hemL + (air ? -2 : 0);
+      rect(-2, top + 8, 6, hipY - top - 7, SHELL[1]);
+      rect(3, top + 9, 1, hipY - top - 9, SHELL[2]);
+      leg(1, hipY, 1 + ff, fy, LEGS[2], LEGS[2]);
+      // the cloak: shoulders to just above the knees at the front, longer at the back, trailing and lifting
+      const cTop = top + 7, hemF = hipY + 1, hemB = hipY + 4 - st.hemL + (air ? -2 : 0);
       const rows = Math.max(1, hemB - cTop + 1);
       for (let i = 0; i < rows; i++) {
         const ly = cTop + i, t = i / rows;
         const back = -3 - Math.round(t * (4 + st.hemT * t));
-        const front = ly <= hemF ? 2 + Math.round(t * 1.6) : -1 + Math.round((1 - t) * 3);
+        const front = ly <= hemF ? 2 + Math.round(t * 1.6) : -1 - Math.round((ly - hemF) * 1.2);
         if (front <= back) continue;
         rect(back, ly, front - back, 1, i === 0 ? CLOAK[3] : CLOAK[1]);
         rect(back, ly, 1, 1, CLOAK[0]);                                 // the back edge in shade
@@ -143,7 +176,7 @@ export function createRobotHero(o = {}) {
         if (i > 2) rect(fold, ly, 1, 1, CLOAK[0]);                      // one fold down the cloth
         if (i > 0 && ly <= hemF) rect(front - 1, ly, 1, 1, CLOAK[2]);   // the front edge catches light
       }
-      for (let lx = -3 - (4 + st.hemT); lx < 0; lx++) if (hash2(lx, 2, seed) < 0.4) rect(lx, hemB + 1, 1, 1, CLOAK[1]);   // torn hem
+      for (let lx = -3 - (4 + st.hemT); lx < -2; lx++) if (hash2(lx, 2, seed) < 0.4) rect(lx, hemB + 1, 1, 1, CLOAK[1]);   // torn hem
       rect(-3, cTop - 1, 6, 1, CLOAK[2]);                               // the collar
       // the head: an angular box, chamfered at the front top, a bent antenna stub at the back
       const hx = -3, hw = 8;
@@ -155,10 +188,11 @@ export function createRobotHero(o = {}) {
       rect(hx + 1, top - 2, 1, 2, SHELL[1]); rect(hx, top - 3, 1, 1, SHELL[1]);
       // the visor: a dark slit the eye lives in
       rect(hx + 2, top + 3, hw - 2, 2, 0x07070c);
-      // the arm and the tube: held low and forward; up in the air, swinging in the run
-      const hy = air ? top + 9 : top + 14 + (run ? (ph === 1 ? -1 : ph === 3 ? 1 : 0) : 0), hxp = 5 + (run ? swing : 0);
+      // the arm and the tube: held low and forward, swinging against the near leg; raised in the air
+      const swing = walk ? -Math.round(ff / 3) : 0;
+      const hy = air ? top + 9 : top + 14, hxp = 5 + swing;
       rect(2, top + 9, 2, 2, SHELL[2]);
-      rect(3, top + 10, 2, Math.max(1, hy - top - 10), SHELL[1]);
+      rect(Math.min(3, hxp - 1), top + 10, 2, Math.max(1, hy - top - 10), SHELL[1]);
       rect(hxp - 1, hy, 3, 2, SHELL[2]);
       rect(hxp, hy - 4, 2, 1, SHELL[0]); rect(hxp, hy + 4, 2, 1, SHELL[0]);   // the tube's end caps
       // the glowing parts

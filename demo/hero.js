@@ -20,6 +20,7 @@
 //     glint   ticks left of the flare when the guard throws something back
 //     energy  the tube's charge 0..1 (the guard spends it): its glow and light sink with it
 //     broken  ticks left of a broken guard (the charge ran out): the tube stutters
+//     sit     0..7 px: sitting on the ground (7), knees up, the tube hand resting on the floor; between: getting up
 //     hurt    ticks left of the flinch: a lean back, the eye and the tube stutter
 //     out     ticks since the tube went out (0 = it has not): the robot sinks, the eye fades, no light
 //     inv     ticks of grace after a hit (no new hit lands; the tube stutters while it lasts)
@@ -68,7 +69,7 @@ export function createRobotHero(o = {}) {
     trail: 0, trailV: 0, lift: 0, liftV: 0, hemT: 0, hemL: 0,
     blinkAt: 0, tubeLv: 100, armY: 0, dash: 0, moving: false,
   };
-  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, hurt: 0, out: 0, inv: 0 };
+  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, sit: 0, hurt: 0, out: 0, inv: 0 };
   const states = { state: 'idle' };
 
   /** the next blink: 2.5 – 5 s from now, seeded by the tick */
@@ -122,7 +123,7 @@ export function createRobotHero(o = {}) {
       st.x = Math.round(x); st.y = Math.round(y); st.f = f < 0 ? -1 : 1; st.dist = 0; st.tick = 0; st.air = false; st.land = 0;
       st.trail = 0; st.trailV = 0; st.lift = 0; st.liftV = 0; st.hemT = 0; st.hemL = 0; st.blinkAt = 150 + Math.floor(hash2(1, 7, seed) * 150);
       st.state = states.state = 'idle';
-      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.hurt = 0; act.out = 0; act.inv = 0;
+      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.sit = 0; act.hurt = 0; act.out = 0; act.inv = 0;
     },
     /**
      * @param {number} dt @param {{ x: number, y: number, vx: number, vy: number, grounded: boolean, facing: number }} a
@@ -153,7 +154,7 @@ export function createRobotHero(o = {}) {
       if (st.tick >= st.blinkAt + 9) st.blinkAt = nextBlink();
       st.tubeLv = act.out > 0 ? Math.max(0, 40 - act.out * 4) : act.hurt > 0 || (act.inv > 0 && (st.tick >> 3) % 3 === 0) ? (st.tick & 2 ? 30 : 70) : tubeLevel();
       // the tube's charge (the guard spends it): the glow sinks with it; broken, it stutters
-      if (act.out === 0) st.tubeLv = act.broken > 0 ? (st.tick & 4 ? 22 : 55) : Math.round(35 + (st.tubeLv - 35) * act.energy);
+      if (act.out === 0) st.tubeLv = act.broken > 0 ? (st.tick & 4 ? 22 : 55) : Math.round(12 + (st.tubeLv - 12) * act.energy);
     },
     /** @param {any} r the frame (r.batch; r.addLight when the renderer gives one) */
     draw(r) {
@@ -180,6 +181,7 @@ export function createRobotHero(o = {}) {
       } else bob = st.tick % 80 < 10 ? 1 : 0;                               // idle: a servo settle
       if (act.guard && !air) { bob += 3; ff = Math.max(ff, 3); bf = Math.min(bf, -3); }   // crouched behind the tube, feet set
       if (act.out > 0) { const s = Math.min(6, act.out >> 2); bob = s; ff = 3; bf = -3; fy = 0; by = 0; }   // sinking as the light goes
+      if (act.sit > 0 && !air) { const k = Math.min(1, act.sit / 7); bob = Math.max(bob, Math.round(act.sit)); ff = Math.round(3 + 5 * k); bf = Math.round(-3 + 6 * k); fy = 0; by = 0; }   // sat on the floor, knees up
       const top = -H + bob, hipY = HIP + bob;
       const punch = ATTACK - act.attack, out = act.attack > 0 && punch >= 3 && punch < 9;
       LEAN = st.dash > 0 || out ? 1 : act.hurt > 0 ? -1 : 0; LEAN_Y = hipY;
@@ -259,7 +261,7 @@ export function createRobotHero(o = {}) {
       // held up as a guard, brighter and wider; out, none
       if (typeof r.addLight === 'function' && act.out < 12) {
         L.x = st.x + st.f * (hxp + 1); L.y = st.y + hy;
-        L.intensity = act.out > 0 ? 0.32 * (1 - act.out / 12) : act.broken > 0 ? 0.1 : (guard ? (act.glint > 0 ? 0.8 : 0.5) : 0.32) * (act.glint > 0 ? 1 : 0.3 + 0.7 * act.energy); L.radius = guard ? 38 : 30;
+        L.intensity = act.out > 0 ? 0.4 * (1 - act.out / 12) : act.broken > 0 ? 0.1 : (guard ? (act.glint > 0 ? 0.8 : 0.55) : 0.4) * (act.glint > 0 ? 1 : 0.15 + 0.85 * act.energy); L.radius = guard ? 40 : 34;
         r.addLight(L);
       }
     },

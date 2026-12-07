@@ -28,7 +28,7 @@
 //   render:     fight.draw(r) (after the hero) · fight.lights(r)
 import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixelcore.js';
 import { NEON } from './art.js';
-import { SHELL, LEGS, TUBE, ATTACK } from './hero.js';
+import { SHELL, LEGS, TUBE, EYE, ATTACK } from './hero.js';
 
 const PINK = NEON.pink, PINK_LIGHT = hexToLinear(PINK[2]), GREEN_LIGHT = hexToLinear(TUBE[1]);
 const HOT = [0xffffff, NEON.cyan[NEON.cyan.length - 1], PINK[PINK.length - 1]];
@@ -38,7 +38,7 @@ const HOT_GREEN = [0xffffff, TUBE[2], TUBE[1]];
 const T = { ALERT: 18, AIM: 48, HOLD: 12, SHOT: 26, WIND: 26, RAM: 18, RECOVER: 44, STUN: 60, LOSE: 120, COOL: 40 };
 /** px/s: patrol, chase, ram, a bolt, a thrown-back bolt · px: how far it sees, how far it keeps, nearer than this it rams */
 const V = { PATROL: 28, CHASE: 66, RAM: 220, BOLT: 210, BACK: 300, SIGHT: 170, KEEP: 78, NEAR: 40 };
-const HUNTING = new Set(['alert', 'chase', 'aim', 'shot', 'windup', 'ram', 'recover', 'stun']);
+const HUNTING = new Set(['lesson', 'alert', 'chase', 'aim', 'shot', 'windup', 'ram', 'recover', 'stun']);
 /** hits the hero takes before the tube goes out; hurts a drone takes before it falls */
 const HERO_HITS = 3, DRONE_HP = 3;
 /** ticks the tube takes to go out before the room starts again */
@@ -48,11 +48,22 @@ const OUT_T = 80;
 const G = { PARRY: 18, DRAIN: 1 / 240, BLOCK: 0.34, REGEN: 1 / 150, BROKEN: 90 };
 /** the drone's drawing scale: local px are doubled */
 const K = 2;
+/** the first-meeting scenes already played this run (by key): a restart or a return does not play one again */
+const TAUGHT = new Set();
+/** the practice drone (drones[i].slow): a longer aim, a longer still moment, a slower bolt, no ram, longer between */
+const SLOW = { AIM: 72, HOLD: 24, BOLT: 150, COOL: 70 };
 
 /**
  * @param {{ grid: any, hero: any, ctl: any, dash: any, ps: any, seed: number, walk?: number, demo?: boolean,
- *   drones: { x0: number, x1: number, y: number, yMin: number, yMax: number, floor: number }[] }} o
- *   drones: patrol from x0 to x1 at height y, kept between yMin and yMax, the floor its beam sweeps (scene px)
+ *   drones: { x0: number, x1: number, y: number, yMin: number, yMax: number, floor: number, slow?: boolean }[],
+ *   lesson?: { key: string, x: number, y: number, mentor: any } }} o
+ *   drones: patrol from x0 to x1 at height y, kept between yMin and yMax, the floor its beam sweeps (scene px);
+ *     slow: the practice drone (SLOW) ·
+ *   lesson: the first meeting, shown and not told. A broken robot like the hero sits slumped at (x, y) (`mentor`:
+ *     a second createRobotHero). When the hero comes near, the hero stops and a "!" pops over its head; the drone
+ *     flies over and aims at the slumped robot instead; it gets up, holds its tube up just before the bolt lands and
+ *     throws it back (the drone is dazed); then its tube goes out for good and it sinks. Then the hero has control
+ *     and the fight starts. Played once per run (`key`); in the demo, never.
  */
 export function createCombat(o) {
   const { grid, hero, ctl, dash, ps, seed } = o, act = hero.act, A = ctl.anim, walk = o.walk ?? 64;
@@ -76,6 +87,13 @@ export function createCombat(o) {
   const tubeAt = () => [A.x + A.facing * 8, A.y - 15];
   /** a thing coming from side `dir` (+1 = from the right) meets the guard: the guard faces it */
   const guards = (/** @type {number} */ from) => act.guard && act.out === 0 && act.hurt === 0 && from === (A.facing < 0 ? -1 : 1);
+  /** the first meeting (null without one) */
+  const L = o.lesson ? { ...o.lesson, phase: 'wait', t: 0, side: 1, A: { x: o.lesson.x, y: o.lesson.y, vx: 0, vy: 0, grounded: true, facing: 1 } } : null;
+  const M = L ? L.mentor.act : null;
+  /** the slumped robot's tube, scene px (where it holds it up) */
+  const mentorTube = () => [L.A.x + L.A.facing * 8, L.A.y - 15];
+  /** the hero is held still while the first meeting plays */
+  const held = () => !!L && (L.phase === 'notice' || L.phase === 'show' || L.phase === 'after');
 
   const f = {
     /** the room's ways out are shut while this is true */
@@ -88,6 +106,12 @@ export function createCombat(o) {
     reset() {
       f.drones = o.drones.map((d, i) => ({ x: (d.x0 + d.x1) >> 1, y: d.y, vx: 0, vy: 0, dir: i % 2 ? -1 : 1, hp: DRONE_HP, state: 'patrol', t: 0, unseen: 0, cd: 0, aimX: d.x0, aimY: d.floor, cvx: 0, cvy: 0, struck: -1, shots: 0, home: d, k: i }));
       f.bolts = [];
+      if (L) {
+        L.mentor.reset(L.A.x, L.A.y, 1);
+        const done = o.demo || TAUGHT.has(L.key);
+        L.phase = done ? 'done' : 'wait'; L.t = 0;
+        M.out = done ? 70 : 30; M.sit = 7;   // sat on the floor, the eye faint (alive) · after the meeting: dark for good
+      }
       act.energy = 1; act.broken = 0; act.guardT = 0;
       f.locked = false; f.restart = false; f.hits = 0; f.freeze = 0; f.flash = 0; f.cool = 0; f.seen = false; f.reflects = 0;
       if (!dash.k) ctl.feel.RUN_MAX = walk;
@@ -107,8 +131,9 @@ export function createCombat(o) {
       if (act.glint > 0) act.glint--;
       if (act.broken > 0) act.broken--;
       if (f.cool > 0) f.cool--;
+      if (L) lesson(dt);
       // what the hero asks: a punch, the guard
-      const free = act.out === 0 && act.hurt === 0;
+      const free = act.out === 0 && act.hurt === 0 && !held();
       if (free && act.attack === 0 && f.cool === 0 && can('attack') && input.pressed('attack')) { act.attack = ATTACK; f.cool = ATTACK + 6; f.drones.forEach((d) => { d.struck = -1; }); }
       act.guard = free && act.attack === 0 && act.broken === 0 && A.grounded && can('down') && input.down('down');
       act.guardT = act.guard ? act.guardT + 1 : 0;
@@ -128,6 +153,7 @@ export function createCombat(o) {
     /** @param {any} r */
     draw(r) {
       const B = r.batch;
+      if (L) { L.mentor.draw(r); drawNotice(B); }
       for (const d of f.drones) drawDrone(B, d);
       drawBolts(B);
     },
@@ -184,8 +210,23 @@ export function createCombat(o) {
   const bolts = (/** @type {number} */ dt) => {
     f.bolts = f.bolts.filter((b) => {
       b.t++;
+      if (b.back && b.lesson && b.from.state !== 'dead') {   // the first meeting's bolt finds its drone whatever it does
+        const e = Math.hypot(b.from.x - b.x, b.from.y - b.y) || 1; b.vx = ((b.from.x - b.x) / e) * V.BACK; b.vy = ((b.from.y - b.y) / e) * V.BACK;
+      }
       b.x += b.vx * dt; b.y += b.vy * dt;
       if (b.t > 180 || solid(Math.round(b.x), Math.round(b.y))) { ps.burst(b.back ? EM.greens : EM.sparks, Math.round(b.x), Math.round(b.y), 4); return false; }
+      if (!b.back && b.lesson) {   // the first meeting: the slumped robot throws it back
+        const [tx, ty] = mentorTube();
+        if (Math.hypot(b.x - tx, b.y - ty) < 44) { M.guard = true; M.out = 0; M.sit = 0; }
+        if (Math.abs(b.x - tx) < 7 && Math.abs(b.y - ty) < 12) {
+          const d = b.from, e = Math.hypot(d.x - b.x, d.y - b.y) || 1;
+          b.back = true; b.vx = ((d.x - b.x) / e) * V.BACK; b.vy = ((d.y - b.y) / e) * V.BACK; b.t = 0;
+          M.glint = 10; f.freeze = 6;
+          spark(Math.round(tx), Math.round(ty), 10, true);
+          L.phase = 'after'; L.t = 0;
+        }
+        return true;
+      }
       if (!b.back) {
         // the guard: met at the tube from the front, the bolt goes back the way it came, at its drone
         const [tx, ty] = tubeAt(), from = b.vx > 0 ? -1 : 1;
@@ -208,7 +249,11 @@ export function createCombat(o) {
         return true;
       }
       // thrown back: it hurts whichever drone it meets
-      for (const d of f.drones) if (d.state !== 'dead' && Math.abs(b.x - d.x) < 13 && Math.abs(b.y - d.y) < 9) { harm(d, b.vx > 0 ? 1 : -1, true); return false; }
+      for (const d of f.drones) if (d.state !== 'dead' && Math.abs(b.x - d.x) < 13 && Math.abs(b.y - d.y) < 9) {
+        if (b.lesson) { d.vx = (b.vx > 0 ? 1 : -1) * 150; d.state = 'stun'; d.t = 0; d.cd = T.COOL; f.freeze = 5; spark(Math.round(d.x), Math.round(d.y), 12, true); }   // dazed, not hurt
+        else harm(d, b.vx > 0 ? 1 : -1, true);
+        return false;
+      }
       return true;
     });
   };
@@ -226,7 +271,7 @@ export function createCombat(o) {
     }
     // does it see the hero this tick? near enough, and nothing solid in between
     const range = HUNTING.has(d.state) ? V.SIGHT * 1.4 : V.SIGHT;
-    const sees = act.out === 0 && dist < range && clear(d.x, d.y + 6, hx, hy);
+    const sees = act.out === 0 && (!L || L.phase === 'done') && dist < range && clear(d.x, d.y + 6, hx, hy);
     if (sees) f.seen = true;
     d.unseen = sees ? 0 : d.unseen + 1;
     const H = d.home, bob = Math.round(Math.sin(d.t / 18) * 2);
@@ -234,8 +279,13 @@ export function createCombat(o) {
       const ex = tx - d.x, ey = ty - d.y, e = Math.hypot(ex, ey);
       if (e > 1) { d.x += (ex / e) * Math.min(e, v * dt); d.y += (ey / e) * Math.min(e, v * dt); }
     };
-    const lock = () => { d.aimX = hx; d.aimY = A.y - 10; };
+    const lock = () => { if (d.target) { d.aimX = d.target[0]; d.aimY = d.target[1]; } else { d.aimX = hx; d.aimY = A.y - 10; } };
+    const slow = !!H.slow, AIM = slow ? SLOW.AIM : T.AIM, HOLD = slow ? SLOW.HOLD : T.HOLD, COOL = slow ? SLOW.COOL : T.COOL;
     switch (d.state) {
+      case 'lesson':   // the first meeting: it comes over to the slumped robot, its beam on it
+        toward(L.x + L.side * 52, L.y - 58 + bob, V.CHASE);
+        d.dir = -L.side; d.target = mentorTube(); lock();
+        break;
       case 'patrol': {
         d.x += d.dir * V.PATROL * dt;
         if (d.x > H.x1) { d.x = H.x1; d.dir = -1; } else if (d.x < H.x0) { d.x = H.x0; d.dir = 1; }
@@ -256,23 +306,24 @@ export function createCombat(o) {
         if (sees) lock();
         if (d.unseen > T.LOSE) { d.state = 'search'; d.t = 0; break; }
         if (sees && d.cd === 0 && !f.bolts.some((b) => b.from === d)) {   // one bolt of its own in the air at a time
-          if (Math.abs(dx) < V.NEAR) { d.state = 'windup'; d.t = 0; }
+          if (Math.abs(dx) < V.NEAR && !slow) { d.state = 'windup'; d.t = 0; }
           else if (dist < V.SIGHT) { d.state = 'aim'; d.t = 0; }
         }
         break;
       }
       case 'aim':     // still in the air, the beam solid on the hero; the last moment the aim holds still
-        d.dir = dx > 0 ? 1 : -1;
-        if (d.t < T.AIM - T.HOLD) lock();
-        if (d.t >= T.AIM) {
+        if (!d.target) d.dir = dx > 0 ? 1 : -1;
+        if (d.t < AIM - HOLD) lock();
+        if (d.t >= AIM) {
           const sx = d.x + d.dir * 2 * K, sy = d.y + 4 * K, ex = d.aimX - sx, ey = d.aimY - sy, e = Math.hypot(ex, ey) || 1;
-          f.bolts.push({ x: sx, y: sy, vx: (ex / e) * V.BOLT, vy: (ey / e) * V.BOLT, back: false, from: d, t: 0 });
-          d.shots++; d.state = 'shot'; d.t = 0; d.cd = T.COOL;
+          const v = slow ? SLOW.BOLT : V.BOLT;
+          f.bolts.push({ x: sx, y: sy, vx: (ex / e) * v, vy: (ey / e) * v, back: false, from: d, t: 0, lesson: !!d.target });
+          d.target = null; d.shots++; d.state = 'shot'; d.t = 0; d.cd = COOL;
         }
         break;
       case 'shot':    // a small kick back from the shot, then on
         if (d.t < 6) d.x -= d.dir * 30 * dt;
-        if (d.t >= T.SHOT) { d.state = 'chase'; d.t = 0; }
+        if (d.t >= T.SHOT && (!L || L.phase === 'done')) { d.state = 'chase'; d.t = 0; }   // in the first meeting it waits for its bolt
         break;
       case 'windup':  // the hero got under it: it rises a little and shakes, then drops straight at the hero
         d.y -= 12 * dt; lock();
@@ -315,6 +366,45 @@ export function createCombat(o) {
     }
   };
 
+  /** the first meeting, one tick @param {number} dt */
+  const lesson = (dt) => {
+    L.t++;
+    const d = f.drones.reduce((a, b) => (Math.abs(b.x - L.x) < Math.abs(a.x - L.x) ? b : a), f.drones[0]);
+    switch (L.phase) {
+      case 'wait':
+        if (Math.abs(A.x - L.x) < 62) {
+          L.phase = 'notice'; L.t = 0; L.side = Math.sign(L.x - A.x) || 1; L.A.facing = L.side;
+          d.state = 'lesson'; d.t = 0;
+          ctl.vx = 0;
+        }
+        break;
+      case 'notice':   // the "!": the hero stops; the drone comes over to the slumped robot
+        if (L.t >= 64) { L.phase = 'show'; L.t = 0; d.state = 'aim'; d.t = 0; d.target = mentorTube(); }
+        break;
+      case 'show':     // it aims at the slumped robot; the robot gets up as the beam settles on it
+        if (M.out > 0 && L.t % 2 === 0) M.out--;
+        if (M.sit > 0 && L.t % 3 === 0) M.sit--;   // it gets up
+        break;
+      case 'after':    // it holds the guard a moment, then its tube goes out for good and it sinks
+        if (L.t < 30) M.guard = true;
+        else { M.guard = false; if (M.out === 0) M.out = 1; else if (M.out < 70) M.out++; if (M.sit < 7 && L.t % 4 === 0) M.sit++; }   // and sits back down
+        if (L.t >= 110) { L.phase = 'done'; TAUGHT.add(L.key); }
+        break;
+    }
+    if (M.glint > 0) M.glint--;
+    M.guardT = M.guard ? M.guardT + 1 : 0;
+    L.mentor.update(dt, L.A, undefined, 0);
+  };
+
+  /** the "!" over the hero's head when it first sees the drone: pops up, holds, gone @param {any} B */
+  const drawNotice = (B) => {
+    if (L.phase !== 'notice' || L.t >= 46) return;
+    const x = Math.round(A.x) + (A.facing < 0 ? -1 : 0), y = Math.round(A.y) - hero.H - 12 - (L.t < 4 ? 2 : L.t < 7 ? 1 : 0);
+    S_LENS.emis = 120; B.style(S_LENS);
+    B.rect(x, y, 2, 6, EYE[2]); B.rect(x, y + 6, 2, 1, EYE[1]);
+    B.rect(x, y + 8, 2, 2, EYE[2]);
+  };
+
   /** the drone, local px (doubled) round its centre, facing d.dir @param {any} B @param {any} d */
   const drawDrone = (B, d) => {
     const shake = d.state === 'windup' ? ((d.t >> 1) & 1 ? 1 : -1) : d.state === 'stun' ? ((d.t >> 2) & 1 ? 1 : 0) : 0;
@@ -337,7 +427,8 @@ export function createCombat(o) {
     R(-2, 2, 5, 2, 0x07070c);
     if (dead) return;
     const on = HUNTING.has(d.state), aim = d.state === 'aim', lx = Math.max(-1, Math.min(2, Math.round((d.aimX - d.x) * dir / 12)));
-    const blinkOn = !aim || d.t < T.AIM - T.HOLD - 18 ? true : ((d.t >> (d.t >= T.AIM - T.HOLD ? 1 : 2)) & 1) === 0;
+    const AIM = d.home.slow ? SLOW.AIM : T.AIM, HOLD = d.home.slow ? SLOW.HOLD : T.HOLD;
+    const blinkOn = !aim || d.t < AIM - HOLD - 18 ? true : ((d.t >> (d.t >= AIM - HOLD ? 1 : 2)) & 1) === 0;
     S_LENS.emis = on ? (blinkOn ? 120 : 70) : d.state === 'stun' && d.t & 4 ? 30 : 80; B.style(S_LENS);
     R(lx, 3, 2, 1, on ? PINK[3] : PINK[2]);
     if (aim && blinkOn) P(lx, 3, 1, 0xffffff);

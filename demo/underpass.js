@@ -255,6 +255,9 @@ const foreStage = {
 
 // ---- the scene ------------------------------------------------------------------------------------------------------
 const HERO = createRobotHero({ seed: B.seed });
+/** the broken robot slumped by the oil drum: the first meeting with a drone is shown through it (combat.js lesson) */
+const MENTOR = createRobotHero({ seed: B.seed + 7, z: Z.HERO + 0.01 });   // behind the hero
+const MENTOR_X = X(0.415);
 const END = Math.ceil(HERO.H / 2);
 const MAP = createTilemap(GRID, { inset: END });
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
@@ -309,9 +312,11 @@ export function underpassScene(back, next) {
       sim.life.add(createWeather(sim.ps, { kind: 'rain', density: 0.5, sheets: [{ parallax: 0.6, share: 1 }], colors: [RAIN[0], RAIN[1]], collider: roof, splash: false }));
       const gTop = Math.round(plan.light.mirrors[0].line * GRID.pxH);
       sim.refl = sim.life.add(createReflection({ axis: 'y', line: gTop, x: 0, y: gTop, w: GRID.pxW, h: GRID.pxH - gTop, src: [Z.FRONT, Z.WALL], row: 2, jitter: 1, gap: 0.3, fade: 0.55, stretch: 1.5, seed }));
-      // the fight: one drone on its round under the deck
+      // the fight: one practice drone on its round under the deck (slow, no ram); the first time, the slumped robot
+      // shows what the guard does before the hero has to
       sim.fight = createCombat({ grid: GRID, hero: HERO, ctl: sim.ctl, dash: sim.dash, ps: sim.ps, seed, walk: WALK.RUN_MAX, demo,
-        drones: [{ x0: X(0.3), x1: X(0.7), y: DECK.bot + px(40), yMin: DECK.bot + 16, yMax: FLOOR - 18, floor: FLOOR }] });
+        drones: [{ x0: X(0.3), x1: X(0.7), y: DECK.bot + px(40), yMin: DECK.bot + 16, yMax: FLOOR - 18, floor: FLOOR, slow: true }],
+        lesson: { key: 'underpass', x: MENTOR_X, y: FLOOR, mentor: MENTOR } });
       cam.setScene({ pxW: GRID.pxW, pxH: GRID.pxH });
       cam.snap(sim.ctl.body);
       sim.leaving = false;

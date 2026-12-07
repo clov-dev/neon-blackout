@@ -17,7 +17,7 @@ import {
   STEP, setFrame, withUrlEnv, bakeScene, blockoutScene, planGrid, Z, rampFrom, buildPalette, registerPalette,
   hexToLinear, hash2, shapeMask, shapeFn, shapeRect, formFlat, formPlane, formRelief, formRound, patternOf, paintSurface,
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera, createWind, createLife,
-  createLamp, createCollider, createParticles, createAmbience, mixRamps, createReflection, OCC_CAST,
+  createLamp, createCollider, createParticles, createAmbience, mixRamps, createReflection, OCC_CAST, defineEmitters,
 } from './engine/pixelcore.js';
 import { ART_RAMPS, CONC, GLASS, WARM, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
@@ -286,6 +286,12 @@ const END = Math.ceil(HERO.H / 2);
 const MAP = createTilemap(GRID, { inset: END });
 const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
 const WALK = { RUN_MAX: 64 };
+/** the tube switching on: the first thing the game shows (once per run). Ticks of the start-up; the starter's blinks
+ *  as [from, to) tick spans with the tube on; from RISE the glow climbs to full by BOOT. The tube's brightness is
+ *  the robot's strength all game long (the guard spends it), so it is shown before anything else. */
+const BOOT = 150, BLINKS = [[24, 27], [38, 40], [52, 58], [66, 70]], RISE = 80;
+let booted = false;
+const STILL = { down: () => false, pressed: () => false, buffered: () => false, consume: () => {}, axisX: () => 0, axisY: () => 0, actions: [] };
 /** the lamp's light and where its dust hangs: under the shade, down to the bench */
 const LAMP = { x: X(0.405), y: Math.round(0.47 * H), bench: Math.round(0.6 * H) };
 /** walk through here and the street begins */
@@ -316,9 +322,12 @@ export function workshopScene(next) {
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
       if (back) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, back ? -1 : 1);
+      sim.boot = back || demo || booted ? BOOT : 0;   // the start-up plays on the first entry only
+      booted = true;
       sim.wind = createWind({ x: 0, gust: 0, seed });
       ENV.areas.length = 0;
       sim.ps = createParticles({ capacity: 128, seed });
+      sim.em = defineEmitters(sim.ps, { sparks: { colors: [0xffffff, TUBE[2], TUBE[1]] } });
       sim.col = createCollider({ tilemap: MAP });
       sim.life = createLife({ wind: sim.wind, particles: sim.ps, events: app.events, collider: sim.col, view: [W, H], seed, layers: B.stack });
       const models = ['steady', 'neon', 'steady'], soft = [true, true, true], gain = [1.2, 0.3, 0.45];
@@ -336,7 +345,13 @@ export function workshopScene(next) {
     sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
       sim.world.update(dt);
       if (demo) sim.pilot.update(dt);
-      sim.ctl.update(dt, sim.dash.update(demo ? sim.pilot.input : input, sim.ctl.anim));
+      const booting = sim.boot < BOOT;
+      sim.ctl.update(dt, sim.dash.update(booting ? STILL : demo ? sim.pilot.input : input, sim.ctl.anim));
+      if (booting) {   // dark, a few starter blinks, then the glow climbs
+        const t = sim.boot++;
+        HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
+        if (t === RISE) sim.ps.burst(sim.em.sparks, Math.round(sim.ctl.anim.x + 6), Math.round(sim.ctl.anim.y - 14), 6);
+      }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);

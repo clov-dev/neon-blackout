@@ -3,27 +3,12 @@
     "note": "synthesized by tools/make-sfx.mjs; run it again after changing a sound"
   },
   "sfx": {
-    "step": {
-      "files": [
-        "step_a.wav",
-        "step_b.wav"
-      ],
-      "gain": 0.22,
-      "pitchVar": 0.12
-    },
     "jump": {
       "files": [
         "jump.wav"
       ],
       "gain": 0.35,
       "pitchVar": 0.06
-    },
-    "land": {
-      "files": [
-        "land.wav"
-      ],
-      "gain": 0.4,
-      "pitchVar": 0.08
     },
     "dash": {
       "files": [
@@ -32,25 +17,42 @@
       "gain": 0.42,
       "pitchVar": 0.05
     },
+    "step": {
+      "files": [
+        "step_1.wav",
+        "step_2.wav",
+        "step_3.wav",
+        "step_4.wav"
+      ],
+      "gain": 0.2,
+      "pitchVar": 0.07
+    },
+    "land": {
+      "files": [
+        "land.wav"
+      ],
+      "gain": 0.5,
+      "pitchVar": 0.06
+    },
     "punch": {
       "files": [
         "punch.wav"
       ],
-      "gain": 0.3,
-      "pitchVar": 0.08
+      "gain": 0.32,
+      "pitchVar": 0.06
     },
     "punch_hit": {
       "files": [
         "punch_hit.wav"
       ],
-      "gain": 0.6,
-      "pitchVar": 0.06
+      "gain": 0.62,
+      "pitchVar": 0.05
     },
     "guard": {
       "files": [
         "guard.wav"
       ],
-      "gain": 0.24,
+      "gain": 0.3,
       "cooldown": 0.12
     },
     "reflect": {
@@ -63,31 +65,31 @@
       "files": [
         "block.wav"
       ],
-      "gain": 0.5
+      "gain": 0.55
     },
     "guard_break": {
       "files": [
         "guard_break.wav"
       ],
-      "gain": 0.5
+      "gain": 0.55
     },
     "hurt": {
       "files": [
         "hurt.wav"
       ],
-      "gain": 0.5
+      "gain": 0.55
     },
     "tube_out": {
       "files": [
         "tube_out.wav"
       ],
-      "gain": 0.55
+      "gain": 0.6
     },
     "notice": {
       "files": [
         "notice.wav"
       ],
-      "gain": 0.45
+      "gain": 0.42
     },
     "drone_alert": {
       "files": [
@@ -99,37 +101,37 @@
       "files": [
         "laser_charge.wav"
       ],
-      "gain": 0.3
+      "gain": 0.32
     },
     "laser_lock": {
       "files": [
         "laser_lock.wav"
       ],
-      "gain": 0.5
+      "gain": 0.55
     },
     "laser_fire": {
       "files": [
         "laser_fire.wav"
       ],
-      "gain": 0.5
+      "gain": 0.55
     },
     "drone_ram": {
       "files": [
         "drone_ram.wav"
       ],
-      "gain": 0.4
+      "gain": 0.45
     },
     "drone_fall": {
       "files": [
         "drone_fall.wav"
       ],
-      "gain": 0.6
+      "gain": 0.65
     },
     "drone_hum": {
       "files": [
         "drone_hum.wav"
       ],
-      "gain": 0.16,
+      "gain": 0.2,
       "loop": true
     },
     "tube_boot": {
@@ -139,12 +141,56 @@
       "gain": 0.55
     }
   },
+  "ambience": {
+    "amb_workshop": {
+      "file": "amb_workshop.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.45
+    },
+    "amb_street": {
+      "file": "amb_street.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.5
+    },
+    "amb_underpass": {
+      "file": "amb_underpass.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.5
+    },
+    "amb_alley": {
+      "file": "amb_alley.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.5
+    },
+    "amb_passage": {
+      "file": "amb_passage.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.55
+    },
+    "amb_power": {
+      "file": "amb_power.wav",
+      "duration": 10,
+      "loop": true,
+      "loopXfade": 0.05,
+      "gain": 0.5
+    }
+  },
   "sets": {
     "core": [
-      "step",
       "jump",
-      "land",
       "dash",
+      "step",
+      "land",
       "punch",
       "punch_hit",
       "guard",

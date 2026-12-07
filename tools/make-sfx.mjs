@@ -1,11 +1,14 @@
-// NEON BLACKOUT — the sound effects, synthesized (no recordings, no samples): `node tools/make-sfx.mjs`
-// writes demo/audio/*.wav (mono, 16-bit, 22050 Hz) and demo/audio/manifest.json. Deterministic: the same files
-// every run (a seeded noise). Each sound is a few lines of oscillators, noise, filters and envelopes below.
+// NEON BLACKOUT — the sounds, synthesized (no recordings, no samples): `node tools/make-sfx.mjs` writes
+// demo/audio/*.wav (mono, 16-bit, 22050 Hz) and demo/audio/manifest.json. Deterministic: the same files every run.
 //
-// The palette of the game in sound: the robot is small servos and a weak fluorescent tube (hum, starter clicks,
-// buzz); the drone is a thin rotor whine and pink electric zaps; the guard's throw-back is the one bright, clean,
-// high sound in the game (the tube's green), so a good guard is heard as well as seen.
-import { writeFileSync, mkdirSync } from 'node:fs';
+// The palette in sound. Everything is heavy and damp: a robot of iron in a wet city at night. Bodies first (a low
+// thump under every impact), the bright parts filtered and short, a little room on everything. No chirps, no bare
+// square or saw waves at full brightness. The guard's throw-back is the one clear, ringing sound in the game, so a
+// good guard is heard as well as seen. Jump and dash are kept as they were (liked as they are).
+//
+// Ambience: one bed per place, a seamless loop (its tail cross-faded into its head): rain in its many distances,
+// the buzz of dying neon, the drips and pipes underground, the transformer's hum.
+import { writeFileSync, mkdirSync, readdirSync, unlinkSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -15,8 +18,9 @@ const OUT = join(dirname(fileURLToPath(import.meta.url)), '..', 'demo', 'audio')
 // ---- building blocks ---------------------------------------------------------------------------------------------
 let seed = 0x5eed;
 const rnd = () => { seed = (seed * 1664525 + 1013904223) >>> 0; return seed / 4294967296; };
+const reseed = (s) => { seed = s >>> 0; };
 const buf = (sec) => new Float32Array(Math.ceil(sec * SR));
-/** add an oscillator: f(t) Hz, a(t) amplitude, over [t0, t0 + dur) seconds */
+/** add an oscillator: f(u, t) Hz, a(u, t) amplitude, over [t0, t0 + dur) seconds (u: 0..1 over the span) */
 function osc(b, type, t0, dur, f, a) {
   let ph = 0;
   const i0 = Math.floor(t0 * SR), n = Math.floor(dur * SR);
@@ -29,13 +33,37 @@ function osc(b, type, t0, dur, f, a) {
 }
 /** add filtered noise: a state-variable filter, cutoff c(u) Hz, mode lp | bp | hp */
 function noise(b, mode, t0, dur, c, q, a) {
-  const i0 = Math.floor(t0 * SR), n = Math.floor(dur * SR);
+  const i0 = Math.floor(t0 * SR), n = Math.floor(dur * SR), dq = Math.min(q, 1.6);   // q is the damping: kept where the filter stays stable
   let lo = 0, bd = 0;
   for (let i = 0; i < n && i0 + i < b.length; i++) {
-    const u = i / n, f = 2 * Math.sin(Math.PI * Math.min(0.45, c(u) / SR)), x = rnd() * 2 - 1;
-    lo += f * bd; const hi = x - lo - q * bd; bd += f * hi;
-    b[i0 + i] += (mode === 'lp' ? lo : mode === 'bp' ? bd : hi) * a(u);
+    const u = i / n, f = Math.min(1.9 - dq, 2 * Math.sin(Math.PI * Math.min(0.45, c(u, i / SR) / SR))), x = rnd() * 2 - 1;
+    if (!(f > 0)) continue;
+    lo += f * bd; const hi = x - lo - dq * bd; bd += f * hi;
+    b[i0 + i] += (mode === 'lp' ? lo : mode === 'bp' ? bd : hi) * a(u, i / SR);
   }
+}
+/** a one-pole low-pass over a whole buffer (takes the fizz off) */
+function lowpass(b, hz) {
+  const k = 1 - Math.exp(-2 * Math.PI * hz / SR); let y = 0;
+  for (let i = 0; i < b.length; i++) { y += k * (b[i] - y); b[i] = y; }
+  return b;
+}
+/** soft saturation: weight without clipping */
+function drive(b, k) { const n = Math.tanh(k); for (let i = 0; i < b.length; i++) b[i] = Math.tanh(b[i] * k) / n; return b; }
+/** a small Schroeder room: 4 damped combs and 2 all-passes; `wet` share, `size` scales the delays */
+function verb(b, wet, size = 1, fb = 0.78, damp = 0.35) {
+  const combs = [1116, 1188, 1277, 1356].map((d) => Math.round(d * 0.5 * size)), aps = [556, 341].map((d) => Math.round(d * 0.5 * size));
+  const out = new Float32Array(b.length), acc = new Float32Array(b.length);
+  for (const d of combs) {
+    const line = new Float32Array(d); let p = 0, f = 0;
+    for (let i = 0; i < b.length; i++) { const y = line[p]; f = y * (1 - damp) + f * damp; line[p] = b[i] + f * fb; p = (p + 1) % d; acc[i] += y / combs.length; }
+  }
+  for (const d of aps) {
+    const line = new Float32Array(d); let p = 0;
+    for (let i = 0; i < b.length; i++) { const y = line[p], x = acc[i]; line[p] = x + y * 0.5; acc[i] = y - x * 0.5; p = (p + 1) % d; }
+  }
+  for (let i = 0; i < b.length; i++) out[i] = b[i] * (1 - wet * 0.5) + acc[i] * wet;
+  return out;
 }
 /** envelopes on u in [0, 1) */
 const env = {
@@ -44,12 +72,13 @@ const env = {
   swell: (p = 2) => (u) => Math.pow(u, p) * (1 - Math.pow(u, 12)),
   flat: (fade = 0.05) => (u) => Math.min(1, u / fade, (1 - u) / fade),
 };
-const lin = (a, b) => (u) => a + (b - a) * u;
 const expo = (a, b) => (u) => a * Math.pow(b / a, u);
-const sc = (g, e) => (u) => g * e(u);
+const sc = (g, e) => (u, t) => g * e(u, t);
+const k_ = (v) => () => v;
 
 /** peak-normalize to `peak` and write a 16-bit mono WAV */
-function wav(name, b, peak = 0.85) {
+function wav(name, b, peak = 0.85, fadeOut = true) {
+  if (fadeOut) { const f = Math.min(b.length, Math.round(0.012 * SR)); for (let i = 0; i < f; i++) b[b.length - 1 - i] *= i / f; }   // no click at the end
   let m = 0; for (const v of b) m = Math.max(m, Math.abs(v));
   const k = m > 0 ? peak / m : 0, n = b.length, out = Buffer.alloc(44 + n * 2);
   out.write('RIFF', 0); out.writeUInt32LE(36 + n * 2, 4); out.write('WAVE', 8); out.write('fmt ', 12);
@@ -60,76 +89,256 @@ function wav(name, b, peak = 0.85) {
   return name + '.wav';
 }
 
-// ---- the sounds ----------------------------------------------------------------------------------------------------
-/** @type {Record<string, { make: () => Float32Array, gain: number, pitchVar?: number, loop?: boolean, max?: number, cooldown?: number }>} */
+// ---- the effects -------------------------------------------------------------------------------------------------
+/** a heavy body under an impact: a low sine dropping, and a dull thud of noise */
+function body(b, t0, f0, f1, dur, amp) {
+  osc(b, 'sine', t0, dur, expo(f0, f1), sc(amp, env.hit(6)));
+  noise(b, 'lp', t0, dur * 0.6, expo(700, 160), 0.8, sc(amp * 0.6, env.ar(0.03, 6)));
+}
+/** an iron plate struck: a few inharmonic partials, low, damped */
+function plate(b, t0, base, dur, amp) {
+  for (const [r, a, k] of [[1, 1, 5], [1.48, 0.6, 6], [2.13, 0.35, 8], [2.9, 0.2, 10]]) osc(b, 'sine', t0, dur, k_(base * r), sc(amp * a, env.hit(k)));
+}
+
+/** @type {Record<string, { make: () => Float32Array, gain: number, pitchVar?: number, loop?: boolean, cooldown?: number, takes?: number }>} */
 const S = {
-  // the robot's feet: a small dull metal tap (two takes so a walk does not machine-gun one sample)
-  step_a: { gain: 0.22, pitchVar: 0.12, make() { const b = buf(0.07); noise(b, 'bp', 0, 0.06, expo(2600, 900), 1.2, env.hit(9)); osc(b, 'sine', 0, 0.05, expo(240, 140), sc(0.5, env.hit(10))); return b; } },
-  step_b: { gain: 0.22, pitchVar: 0.12, make() { const b = buf(0.07); noise(b, 'bp', 0, 0.06, expo(2100, 800), 1.4, env.hit(9)); osc(b, 'sine', 0, 0.05, expo(210, 120), sc(0.5, env.hit(10))); return b; } },
-  // a jump: a servo kick upward
-  jump: { gain: 0.35, pitchVar: 0.06, make() { const b = buf(0.16); osc(b, 'square', 0, 0.12, expo(180, 420), sc(0.25, env.hit(5))); noise(b, 'bp', 0, 0.1, expo(800, 2400), 1, sc(0.4, env.hit(6))); return b; } },
-  // landing: a thud and a short rattle of the shell
-  land: { gain: 0.4, pitchVar: 0.08, make() { const b = buf(0.2); osc(b, 'sine', 0, 0.16, expo(120, 45), sc(0.9, env.hit(5))); noise(b, 'lp', 0, 0.09, expo(1800, 300), 0.8, sc(0.5, env.hit(7))); noise(b, 'bp', 0.02, 0.06, () => 3200, 2, sc(0.15, env.hit(8))); return b; } },
-  // the dash: cloth and air ripping past, a servo whine under it
-  dash: { gain: 0.42, pitchVar: 0.05, make() { const b = buf(0.26); noise(b, 'bp', 0, 0.24, expo(500, 3200), 1.1, env.ar(0.15, 3)); osc(b, 'saw', 0, 0.2, expo(520, 160), sc(0.12, env.hit(4))); return b; } },
-  // the punch: a short swish; its hit on a drone: a hard metal crack with a ring
-  punch: { gain: 0.3, pitchVar: 0.08, make() { const b = buf(0.12); noise(b, 'bp', 0, 0.11, expo(900, 2600), 1.3, env.ar(0.3, 3)); return b; } },
-  punch_hit: { gain: 0.6, pitchVar: 0.06, make() { const b = buf(0.3); noise(b, 'hp', 0, 0.06, () => 1800, 0.7, env.hit(7)); osc(b, 'square', 0, 0.08, expo(300, 90), sc(0.35, env.hit(6))); osc(b, 'sine', 0, 0.28, () => 1730, sc(0.18, env.hit(5))); osc(b, 'sine', 0, 0.28, () => 2410, sc(0.1, env.hit(6))); return b; } },
-  // the guard: the tube raised, its hum swelling up for a moment
-  guard: { gain: 0.24, cooldown: 0.12, make() { const b = buf(0.22); osc(b, 'saw', 0, 0.2, () => 120, sc(0.3, env.ar(0.25, 3))); osc(b, 'sine', 0, 0.2, expo(600, 900), sc(0.25, env.ar(0.3, 3))); noise(b, 'bp', 0, 0.2, () => 3000, 3, sc(0.1, env.ar(0.2, 4))); return b; } },
-  // THROWN BACK: the one bright clean sound: a high bell on top of a reversed zap going up
-  reflect: { gain: 0.6, make() { const b = buf(0.6); osc(b, 'sine', 0, 0.55, () => 1568, sc(0.5, env.hit(5))); osc(b, 'sine', 0, 0.5, () => 2349, sc(0.3, env.hit(6))); osc(b, 'sine', 0.03, 0.45, () => 3136, sc(0.15, env.hit(7))); osc(b, 'saw', 0, 0.16, expo(400, 2400), sc(0.25, env.ar(0.5, 4))); noise(b, 'hp', 0, 0.05, () => 4000, 0.7, sc(0.4, env.hit(8))); return b; } },
-  // a block (held too long): the bolt breaks on the tube: a dull clank and a fizz, nothing bright
-  block: { gain: 0.5, make() { const b = buf(0.3); osc(b, 'square', 0, 0.1, expo(220, 110), sc(0.3, env.hit(6))); noise(b, 'lp', 0, 0.08, () => 1400, 0.8, sc(0.6, env.hit(6))); noise(b, 'bp', 0.02, 0.26, expo(3000, 1200), 2, sc(0.25, env.hit(3))); return b; } },
-  // the guard breaks (the charge ran out): the hum sputters and falls
-  guard_break: { gain: 0.5, make() { const b = buf(0.7); osc(b, 'saw', 0, 0.65, expo(240, 50), (u, t) => 0.35 * (1 - u) * (Math.floor(t * 30) % 3 === 1 ? 0.15 : 1)); noise(b, 'bp', 0, 0.5, () => 2600, 2, (u) => 0.3 * (1 - u) * (rnd() < 0.2 ? 1 : 0.2)); return b; } },
-  // the hero is hit: a buzz that wobbles down
-  hurt: { gain: 0.5, make() { const b = buf(0.34); osc(b, 'saw', 0, 0.3, (u, t) => expo(360, 120)(u) * (1 + 0.08 * Math.sin(t * 2 * Math.PI * 28)), sc(0.4, env.hit(3))); noise(b, 'bp', 0, 0.16, expo(1400, 400), 1, sc(0.3, env.hit(5))); return b; } },
-  // the tube goes out (three hits): a long power-down, the hum sliding to nothing
-  tube_out: { gain: 0.55, make() { const b = buf(1.3); osc(b, 'saw', 0, 1.25, expo(120, 30), (u) => 0.4 * Math.pow(1 - u, 1.5)); osc(b, 'sine', 0, 1.0, expo(880, 110), (u) => 0.25 * Math.pow(1 - u, 2)); noise(b, 'bp', 0.05, 0.3, () => 3000, 3, sc(0.12, env.hit(4))); return b; } },
-  // the "!": a small two-note ping, the robot noticing
-  notice: { gain: 0.45, make() { const b = buf(0.3); osc(b, 'triangle', 0, 0.08, () => 988, sc(0.5, env.hit(4))); osc(b, 'triangle', 0.07, 0.2, () => 1480, sc(0.5, env.hit(4))); return b; } },
-  // the drone spots the hero: a rising two-tone chirp
-  drone_alert: { gain: 0.45, make() { const b = buf(0.3); osc(b, 'square', 0, 0.09, () => 740, sc(0.25, env.flat(0.1))); osc(b, 'square', 0.11, 0.14, () => 1108, sc(0.25, env.ar(0.05, 3))); return b; } },
-  // it starts to aim: a thin rising whine
-  laser_charge: { gain: 0.3, make() { const b = buf(0.6); osc(b, 'saw', 0, 0.58, expo(300, 1400), env.swell(1.5)); osc(b, 'sine', 0, 0.58, expo(600, 2800), sc(0.4, env.swell(2))); return b; } },
-  // the aim locks (holds still): a hard click-beep: the cue to get ready
-  laser_lock: { gain: 0.5, make() { const b = buf(0.12); osc(b, 'square', 0, 0.05, () => 1976, sc(0.4, env.flat(0.1))); noise(b, 'hp', 0, 0.01, () => 5000, 0.7, sc(0.6, env.hit(5))); return b; } },
-  // it fires: a pink zap falling fast
-  laser_fire: { gain: 0.5, make() { const b = buf(0.32); osc(b, 'saw', 0, 0.28, expo(2600, 180), sc(0.5, env.hit(4))); osc(b, 'square', 0, 0.2, expo(1300, 120), sc(0.2, env.hit(5))); noise(b, 'hp', 0, 0.04, () => 3500, 0.7, sc(0.4, env.hit(8))); return b; } },
-  // the ram: it drops at the hero with a dive whine
-  drone_ram: { gain: 0.4, make() { const b = buf(0.4); osc(b, 'saw', 0, 0.38, expo(900, 300), sc(0.4, env.ar(0.2, 2))); noise(b, 'bp', 0, 0.36, expo(1200, 3000), 1, sc(0.3, env.ar(0.3, 2))); return b; } },
-  // the drone falls (three hurts): sparks, a falling whine, a crash on the floor
-  drone_fall: { gain: 0.6, make() { const b = buf(1.1); osc(b, 'saw', 0, 0.7, expo(1200, 90), (u) => 0.35 * (1 - u)); noise(b, 'hp', 0, 0.3, () => 3000, 0.7, (u) => 0.3 * (1 - u) * (rnd() < 0.3 ? 1 : 0.1)); noise(b, 'lp', 0.7, 0.35, expo(2400, 200), 0.8, sc(0.8, env.hit(5))); osc(b, 'sine', 0.7, 0.3, expo(110, 40), sc(0.7, env.hit(5))); return b; } },
-  // the drone's rotors: a thin whine with a beat in it (a seamless 1 s loop: every period divides it)
-  drone_hum: { gain: 0.16, loop: true, make() { const b = buf(1); osc(b, 'saw', 0, 1, () => 220, (u, t) => 0.3 * (0.75 + 0.25 * Math.sin(t * 2 * Math.PI * 24))); osc(b, 'saw', 0, 1, () => 226, () => 0.2); osc(b, 'sine', 0, 1, () => 880, () => 0.08); return b; } },
-  // the tube starting up in the workshop: starter clicks with a buzz between them, then the hum and a soft rise
+  // kept: a servo kick upward
+  jump: { gain: 0.35, pitchVar: 0.06, make() { reseed(11); const b = buf(0.16); osc(b, 'square', 0, 0.12, expo(180, 420), sc(0.25, env.hit(5))); noise(b, 'bp', 0, 0.1, expo(800, 2400), 1, sc(0.4, env.hit(6))); return b; } },
+  // kept: cloth and air ripping past, a servo whine under it
+  dash: { gain: 0.42, pitchVar: 0.05, make() { reseed(12); const b = buf(0.26); noise(b, 'bp', 0, 0.24, expo(500, 3200), 1.1, env.ar(0.15, 3)); osc(b, 'saw', 0, 0.2, expo(520, 160), sc(0.12, env.hit(4))); return b; } },
+  // the robot's feet: a heavy iron foot set down on wet concrete: a low thump, a soft scuff, a little water
+  step: { gain: 0.2, pitchVar: 0.07, takes: 4, make(i = 0) {
+    reseed(100 + i); const b = buf(0.16), p = [1, 0.92, 1.06, 0.97][i];
+    osc(b, 'sine', 0, 0.11, expo(92 * p, 50 * p), sc(1, env.hit(7)));
+    noise(b, 'lp', 0, 0.07, expo(900 * p, 260), 0.9, sc(0.45, env.ar(0.04, 5)));
+    noise(b, 'bp', 0.012, 0.05, k_(1700 * p), 2.5, sc(0.06, env.hit(6)));
+    return verb(lowpass(b, 2400), 0.12, 0.6);
+  } },
+  // landing: the whole weight coming down: a deep thud, the shell settling
+  land: { gain: 0.5, pitchVar: 0.06, make() {
+    reseed(13); const b = buf(0.5);
+    body(b, 0, 85, 38, 0.3, 1);
+    noise(b, 'bp', 0.03, 0.12, k_(1100), 3, sc(0.08, env.hit(5)));
+    plate(b, 0.01, 210, 0.25, 0.08);
+    return verb(drive(lowpass(b, 2200), 1.4), 0.15, 0.7);
+  } },
+  // the punch: a short low swing of the arm through the air
+  punch: { gain: 0.32, pitchVar: 0.06, make() { reseed(14); const b = buf(0.18); noise(b, 'bp', 0, 0.16, expo(380, 1300), 0.9, env.ar(0.35, 3)); return lowpass(b, 2500); } },
+  // the punch lands on a drone: a heavy dent in thin iron
+  punch_hit: { gain: 0.62, pitchVar: 0.05, make() {
+    reseed(15); const b = buf(0.6);
+    body(b, 0, 120, 45, 0.18, 0.9);
+    plate(b, 0, 340, 0.5, 0.35);
+    noise(b, 'bp', 0, 0.05, k_(1600), 1.2, sc(0.35, env.hit(8)));
+    return verb(drive(lowpass(b, 3000), 1.6), 0.18, 0.8);
+  } },
+  // the guard: the tube raised, its hum swelling low for a moment
+  guard: { gain: 0.3, cooldown: 0.12, make() {
+    reseed(16); const b = buf(0.36);
+    for (const [f, a] of [[60, 0.5], [120, 0.35], [180, 0.15], [240, 0.08]]) osc(b, 'sine', 0, 0.34, k_(f), sc(a, env.ar(0.2, 3)));
+    noise(b, 'bp', 0, 0.3, k_(900), 2, sc(0.08, env.ar(0.2, 3)));
+    return drive(b, 1.3);
+  } },
+  // THROWN BACK: the one clear ringing sound: a low bell with a long tail over a heavy push of air
+  reflect: { gain: 0.6, make() {
+    reseed(17); const b = buf(1.4);
+    for (const [f, a, k] of [[523, 0.5, 3], [784, 0.35, 3.5], [1046, 0.2, 4], [1318, 0.12, 5], [262, 0.4, 3]]) osc(b, 'sine', 0, 1.3, k_(f), sc(a, env.ar(0.004, k)));
+    body(b, 0, 140, 50, 0.22, 0.7);
+    noise(b, 'bp', 0, 0.2, expo(600, 2600), 1, sc(0.25, env.ar(0.2, 4)));
+    return verb(b, 0.35, 1.1, 0.82);
+  } },
+  // a block (held too long): the bolt breaks on the tube: a dull heavy knock and a short fizz, nothing bright
+  block: { gain: 0.55, make() {
+    reseed(18); const b = buf(0.45);
+    body(b, 0, 110, 45, 0.2, 1);
+    plate(b, 0, 190, 0.2, 0.2);
+    noise(b, 'bp', 0.02, 0.25, expo(1800, 700), 1.5, sc(0.18, env.hit(4)));
+    return verb(drive(lowpass(b, 1800), 1.5), 0.15, 0.7);
+  } },
+  // the guard breaks (the charge ran out): the low hum chokes, sputters and drops away
+  guard_break: { gain: 0.55, make() {
+    reseed(19); const b = buf(0.9);
+    osc(b, 'saw', 0, 0.85, expo(120, 30), (u, t) => 0.5 * Math.pow(1 - u, 1.2) * (Math.floor(t * 22) % 3 === 1 ? 0.1 : 1));
+    noise(b, 'bp', 0, 0.6, k_(1300), 2, (u) => 0.25 * (1 - u) * (rnd() < 0.15 ? 1 : 0.1));
+    body(b, 0, 90, 40, 0.2, 0.5);
+    return verb(drive(lowpass(b, 1100), 1.8), 0.15, 0.7);
+  } },
+  // the hero is hit: a heavy knock to the body and a choked buzz
+  hurt: { gain: 0.55, make() {
+    reseed(20); const b = buf(0.55);
+    body(b, 0, 130, 45, 0.25, 1);
+    osc(b, 'saw', 0, 0.35, expo(150, 70), sc(0.25, env.hit(3)));
+    plate(b, 0, 260, 0.3, 0.15);
+    return verb(drive(lowpass(b, 1500), 1.8), 0.15, 0.7);
+  } },
+  // the tube goes out (three hits): a deep power-down, the hum sliding to nothing
+  tube_out: { gain: 0.6, make() {
+    reseed(21); const b = buf(1.8);
+    for (const [r, a] of [[1, 0.5], [2, 0.3], [3, 0.12]]) osc(b, 'sine', 0, 1.7, expo(110 * r, 22 * r), (u) => a * Math.pow(1 - u, 1.4));
+    noise(b, 'lp', 0, 1.2, expo(900, 100), 0.8, (u) => 0.12 * (1 - u));
+    return verb(drive(b, 1.4), 0.25, 1);
+  } },
+  // the "!": the robot noticing: a soft low two-note swell, felt more than heard
+  notice: { gain: 0.42, make() {
+    reseed(22); const b = buf(0.9);
+    osc(b, 'sine', 0, 0.5, k_(392), sc(0.5, env.ar(0.05, 4)));
+    osc(b, 'sine', 0.09, 0.7, k_(587), sc(0.45, env.ar(0.05, 4)));
+    osc(b, 'sine', 0.09, 0.7, k_(196), sc(0.3, env.ar(0.05, 4)));
+    return verb(b, 0.3, 1);
+  } },
+  // the drone spots the hero: a low two-tone through a filtered horn
+  drone_alert: { gain: 0.45, make() {
+    reseed(23); const b = buf(0.6);
+    osc(b, 'saw', 0, 0.14, k_(330), sc(0.4, env.flat(0.15)));
+    osc(b, 'saw', 0.16, 0.2, k_(440), sc(0.4, env.ar(0.08, 3)));
+    return verb(lowpass(b, 900), 0.2, 0.8);
+  } },
+  // it starts to aim: a low charge rising (filtered, more felt than shrill)
+  laser_charge: { gain: 0.32, make() {
+    reseed(24); const b = buf(0.8);
+    osc(b, 'saw', 0, 0.78, expo(90, 260), env.swell(1.4));
+    osc(b, 'sine', 0, 0.78, expo(180, 520), sc(0.5, env.swell(1.8)));
+    noise(b, 'bp', 0, 0.78, expo(400, 1500), 3, sc(0.15, env.swell(2)));
+    return drive(lowpass(b, 1400), 1.4);
+  } },
+  // the aim locks (holds still): one hard low click: the cue to get ready
+  laser_lock: { gain: 0.55, make() {
+    reseed(25); const b = buf(0.25);
+    body(b, 0, 180, 70, 0.08, 0.8);
+    noise(b, 'bp', 0, 0.02, k_(2500), 1.5, sc(0.4, env.hit(4)));
+    return verb(lowpass(b, 3000), 0.2, 0.7);
+  } },
+  // it fires: a thick electric crack with a low punch under it
+  laser_fire: { gain: 0.55, make() {
+    reseed(26); const b = buf(0.7);
+    body(b, 0, 160, 50, 0.2, 0.9);
+    noise(b, 'bp', 0, 0.35, expo(3000, 400), 1.2, sc(0.6, env.hit(4)));
+    osc(b, 'saw', 0, 0.3, expo(700, 90), sc(0.3, env.hit(4)));
+    return verb(drive(lowpass(b, 3500), 1.6), 0.25, 0.9);
+  } },
+  // the ram: it drops at the hero, rotors straining
+  drone_ram: { gain: 0.45, make() {
+    reseed(27); const b = buf(0.5);
+    osc(b, 'saw', 0, 0.45, expo(260, 120), (u, t) => 0.35 * env.ar(0.2, 2)(u) * (0.7 + 0.3 * Math.sin(t * 2 * Math.PI * 30)));
+    noise(b, 'bp', 0, 0.45, expo(500, 1400), 1, sc(0.35, env.ar(0.3, 2)));
+    return lowpass(b, 1600);
+  } },
+  // the drone falls (three hurts): sparks, a dying rotor, a heavy crash on the floor
+  drone_fall: { gain: 0.65, make() {
+    reseed(28); const b = buf(1.6);
+    osc(b, 'saw', 0, 0.7, expo(300, 50), (u) => 0.35 * (1 - u));
+    noise(b, 'bp', 0, 0.4, k_(2400), 1, (u) => 0.25 * (1 - u) * (rnd() < 0.25 ? 1 : 0.1));
+    body(b, 0.7, 95, 35, 0.4, 1.1);
+    plate(b, 0.7, 230, 0.7, 0.35);
+    noise(b, 'lp', 0.7, 0.4, expo(2000, 200), 0.8, sc(0.5, env.hit(5)));
+    return verb(drive(lowpass(b, 2600), 1.6), 0.25, 1);
+  } },
+  // the drone's rotors: a low beating drone of blades (a seamless 2 s loop: every period divides it)
+  drone_hum: { gain: 0.2, loop: true, make() {
+    reseed(29);
+    return loopOf((b, sec) => {
+      osc(b, 'saw', 0, sec, k_(110), (u, t) => 0.35 * (0.6 + 0.4 * Math.max(0, Math.sin(t * 2 * Math.PI * 36))));
+      osc(b, 'sine', 0, sec, k_(55), k_(0.3));
+      noise(b, 'bp', 0, sec, k_(500), 1.5, (u, t) => 0.25 * (0.5 + 0.5 * Math.sin(t * 2 * Math.PI * 36)));
+      lowpass(b, 900);
+    }, 2, 0.5);
+  } },
+  // the tube starting up in the workshop: heavy starter clicks with a buzz between, then the hum settling in
   tube_boot: { gain: 0.55, make() {
-    const b = buf(2.6);
+    reseed(30); const b = buf(2.8);
     for (const [s, e] of [[24, 27], [38, 40], [52, 58], [66, 70]]) {   // the same blinks as workshop.js BLINKS (ticks)
       const t0 = s / 60, d = (e - s) / 60;
-      noise(b, 'hp', t0, 0.012, () => 3000, 0.7, sc(0.7, env.hit(4)));
-      osc(b, 'saw', t0, d, () => 120, sc(0.35, env.flat(0.2)));
+      body(b, t0, 200, 90, 0.05, 0.4);
+      osc(b, 'saw', t0, d, k_(120), sc(0.35, env.flat(0.2)));
     }
-    noise(b, 'hp', 80 / 60, 0.015, () => 3000, 0.7, sc(0.8, env.hit(4)));
-    osc(b, 'saw', 80 / 60, 1.2, () => 120, (u) => 0.3 * Math.min(1, u * 3) * (1 - Math.pow(u, 8)));
-    osc(b, 'sine', 80 / 60, 1.2, expo(400, 900), (u) => 0.25 * Math.min(1, u * 2) * (1 - Math.pow(u, 6)));
-    osc(b, 'sine', 80 / 60 + 0.5, 0.7, () => 1318, sc(0.15, env.hit(4)));
-    return b;
+    body(b, 80 / 60, 160, 60, 0.12, 0.6);
+    for (const [f, a] of [[60, 0.4], [120, 0.3], [180, 0.12]]) osc(b, 'sine', 80 / 60, 1.4, k_(f), (u) => a * Math.min(1, u * 3) * (1 - Math.pow(u, 8)));
+    osc(b, 'sine', 80 / 60 + 0.4, 1.0, k_(392), sc(0.12, env.ar(0.1, 4)));
+    return verb(drive(lowpass(b, 1800), 1.3), 0.2, 0.8);
   } },
 };
 
+// ---- the ambience ------------------------------------------------------------------------------------------------
+const AMB_SEC = 10, XF = 1.5;
+/** a loop of AMB_SEC: make AMB_SEC + XF, then cross-fade the tail into the head */
+function loopOf(fill, sec = AMB_SEC, xf = XF) {
+  const n = Math.round(sec * SR), x = Math.round(xf * SR), b = new Float32Array(n + x);
+  const r = fill(b, sec + xf) || b;   // a fill may hand back a processed copy (a room)
+  const out = new Float32Array(n);
+  for (let i = 0; i < n; i++) out[i] = r[i];
+  for (let i = 0; i < x; i++) { const g = i / x; out[i] = r[i] * Math.sqrt(g) + r[n + i] * Math.sqrt(1 - g); }
+  return out;
+}
+/** rain: a body of hiss (`near` 0..1: how much of it is close and bright) and single drops on things */
+function rain(b, sec, amp, near, drops) {
+  noise(b, 'lp', 0, sec, k_(500 + 500 * near), 0.7, k_(amp * 0.9));
+  noise(b, 'bp', 0, sec, (u, t) => 2200 + 400 * Math.sin(t * 0.7), 0.9, k_(amp * (0.15 + 0.35 * near)));
+  for (let i = 0; i < drops * sec; i++) {
+    const t = rnd() * (sec - 0.1), f = 900 + rnd() * 2600;
+    noise(b, 'bp', t, 0.03 + rnd() * 0.03, k_(f), 3, sc(amp * (0.25 + rnd() * 0.5) * near, env.hit(7)));
+  }
+}
+/** dying neon: a mains hum with its harmonics, the level breathing, now and then a crackle and a dip */
+function neon(b, sec, amp, base = 60) {
+  const dips = Array.from({ length: Math.round(sec / 2.5) }, () => [rnd() * sec, 0.05 + rnd() * 0.2]);
+  const lvl = (t) => (dips.some(([s, d]) => t >= s && t < s + d) ? 0.35 : 1) * (0.85 + 0.15 * Math.sin(t * 2 * Math.PI * 0.3));
+  for (const [r, a] of [[1, 0.5], [2, 0.4], [3, 0.25], [4, 0.15], [6, 0.08]]) osc(b, 'sine', 0, sec, k_(base * r), (u, t) => amp * a * lvl(t));
+  for (const [s] of dips) noise(b, 'bp', s, 0.04, k_(3000), 1.5, sc(amp * 0.5, env.hit(5)));
+  noise(b, 'bp', 0, sec, k_(base * 8), 6, (u, t) => amp * 0.1 * lvl(t));
+}
+/** a far city: a low wash of traffic and air */
+function city(b, sec, amp) { noise(b, 'lp', 0, sec, (u, t) => 140 + 40 * Math.sin(t * 0.4), 0.7, k_(amp)); }
+/** drips into water, each one a short falling plink */
+function drips(b, sec, per, amp) {
+  for (let i = 0; i < per * sec; i++) {
+    const t = rnd() * (sec - 0.3), f = 700 + rnd() * 700;
+    osc(b, 'sine', t, 0.12, expo(f * 1.6, f), sc(amp * (0.5 + rnd() * 0.5), env.ar(0.03, 6)));
+  }
+}
+/** steam letting go now and then: a hiss swelling and falling */
+function steam(b, sec, times, amp) {
+  for (let i = 0; i < times; i++) { const t = (i + 0.2 + rnd() * 0.6) * (sec / times); noise(b, 'hp', t, 1.4, k_(1800), 0.8, sc(amp, env.ar(0.2, 3))); }
+}
+/** pipes and the ground: a low rumble with a slow beat */
+function rumble(b, sec, amp, f = 45) {
+  osc(b, 'sine', 0, sec, k_(f), (u, t) => amp * (0.7 + 0.3 * Math.sin(t * 2 * Math.PI * 0.2)));
+  noise(b, 'lp', 0, sec, k_(110), 0.7, k_(amp * 0.8));
+}
+/** the transformer: a heavy 50 Hz hum full of harmonics, a slow beat, and arcing now and then */
+function transformer(b, sec, amp) {
+  for (const [r, a] of [[1, 0.5], [2, 0.6], [3, 0.3], [4, 0.25], [6, 0.12]]) osc(b, 'sine', 0, sec, k_(50 * r + (r === 2 ? 0.3 : 0)), k_(amp * a));
+  for (let i = 0; i < sec / 2.2; i++) { const t = rnd() * (sec - 0.3); noise(b, 'bp', t, 0.08 + rnd() * 0.12, k_(2600), 1, (u) => amp * 0.6 * (1 - u) * (rnd() < 0.3 ? 1 : 0.15)); }
+}
+
+/** @type {Record<string, { make: () => Float32Array, gain: number }>} */
+const A = {
+  // the workshop: a quiet room, the rain muffled behind the wall, the work lamp's faint hum
+  amb_workshop: { gain: 0.45, make() { reseed(201); return loopOf((b, s) => { rain(b, s, 0.5, 0, 0); city(b, s, 0.15); neon(b, s, 0.05); lowpass(b, 800); }); } },
+  // the street: rain on everything, the dead signs buzzing, the city far off
+  amb_street: { gain: 0.5, make() { reseed(202); return loopOf((b, s) => { rain(b, s, 0.6, 0.8, 30); neon(b, s, 0.06); city(b, s, 0.3); }); } },
+  // under the overpass: the rain far beyond the deck, the column of it through the hole close by, drips, a hollow room
+  amb_underpass: { gain: 0.5, make() { reseed(203); return loopOf((b, s) => { rain(b, s, 0.45, 0.3, 6); noise(b, 'bp', 0, s, k_(1500), 0.8, k_(0.22)); drips(b, s, 1.2, 0.15); neon(b, s, 0.03); city(b, s, 0.2); return verb(b, 0.3, 1.3); }); } },
+  // the apartment alley: lighter rain, the broken screen's whine and buzz, the city
+  amb_alley: { gain: 0.5, make() { reseed(204); return loopOf((b, s) => { rain(b, s, 0.45, 0.6, 18); neon(b, s, 0.07, 80); city(b, s, 0.25); }); } },
+  // the passage underground: drips in a hard room, pipes, steam letting go, the exit sign's buzz
+  amb_passage: { gain: 0.55, make() { reseed(205); return loopOf((b, s) => { drips(b, s, 1.6, 0.3); rumble(b, s, 0.25); steam(b, s, 2, 0.12); neon(b, s, 0.04); return verb(b, 0.35, 1.4); }); } },
+  // the power room: the transformer, arcing now and then
+  amb_power: { gain: 0.5, make() { reseed(206); return loopOf((b, s) => { transformer(b, s, 0.2); drips(b, s, 0.3, 0.1); return verb(b, 0.2, 1.1); }); } },
+};
+
+// ---- write ---------------------------------------------------------------------------------------------------------
 mkdirSync(OUT, { recursive: true });
-/** @type {any} */ const manifest = { meta: { note: 'synthesized by tools/make-sfx.mjs; run it again after changing a sound' }, sfx: {}, sets: { core: [] } };
+for (const f of readdirSync(OUT)) if (f.endsWith('.wav')) unlinkSync(join(OUT, f));   // no stale takes
+/** @type {any} */ const manifest = { meta: { note: 'synthesized by tools/make-sfx.mjs; run it again after changing a sound' }, sfx: {}, ambience: {}, sets: { core: [] } };
 for (const [id, d] of Object.entries(S)) {
-  if (id === 'step_b') continue;
-  const files = id === 'step_a' ? [wav('step_a', d.make()), wav('step_b', S.step_b.make())] : [wav(id, d.make())];
+  const files = d.takes ? Array.from({ length: d.takes }, (_, i) => wav(`${id}_${i + 1}`, d.make(i))) : [wav(id, d.make(), 0.85, !d.loop)];
   const e = { files, gain: d.gain };
   if (d.pitchVar) e.pitchVar = d.pitchVar;
   if (d.loop) e.loop = true;
   if (d.cooldown) e.cooldown = d.cooldown;
-  manifest.sfx[id === 'step_a' ? 'step' : id] = e;
+  manifest.sfx[id] = e;
 }
+for (const [id, d] of Object.entries(A)) manifest.ambience[id] = { file: wav(id, d.make(), 0.7, false), duration: AMB_SEC, loop: true, loopXfade: 0.05, gain: d.gain };
 manifest.sets.core = Object.keys(manifest.sfx);
 writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`${Object.keys(manifest.sfx).length} sounds -> ${OUT}`);
+console.log(`${Object.keys(manifest.sfx).length} effects, ${Object.keys(manifest.ambience).length} ambience beds -> ${OUT}`);

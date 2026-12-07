@@ -366,7 +366,7 @@ export function workshopScene(next) {
     const LED = { x: X(0.035) + px(5) + px(14), y: Math.round(0.74 * H) - px(7) + 2 };
     return {
       camera: cam,
-      enter() { app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('workshop'); app.setLayers(baked); },
+      enter() { sound.ambience('workshop'); app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('workshop'); app.setLayers(baked); },
       update(/** @type {number} */ dt) { sim.step(dt, app.input); },
       time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
       render(/** @type {any} */ r) {

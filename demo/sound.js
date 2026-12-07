@@ -3,6 +3,7 @@
 // app's audio once; every module plays through it without holding the app:
 //
 //   sound.play('laser_fire', x, y)          a one-shot at scene px (panned and faded from the camera)
+//   sound.ambience('street')                the place's bed of rain, neon, pipes (cross-faded on a switch)
 //   sound.loop('drone0', 'drone_hum', x, y)  a held loop under a key; call it every tick while it should sound:
 //                                            a loop no tick has touched for a moment stops by itself (a scene
 //                                            switch, a drone that fell)
@@ -11,6 +12,8 @@
 // queued (a start-up sound arriving seconds late is worse than none).
 
 /** @type {any} */ let audio = null;
+/** the ambience bed asked for last (id) */
+let wantBed = '';
 /** @type {Map<string, number>} key → when it was last touched (ms) */
 const held = new Map();
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -19,6 +22,7 @@ export const sound = {
   /** @param {any} a the app's audio (createAudio) */
   connect(a) {
     audio = a && typeof a.play === 'function' ? a : null;
+    if (audio && wantBed && typeof audio.playAmbience === 'function') audio.playAmbience(wantBed, { fade: 1.2 });
     if (audio && audio.enabled !== false && typeof setInterval === 'function') {
       const id = /** @type {any} */ (setInterval(sweep, 250));
       if (id && typeof id.unref === 'function') id.unref();   // never keeps a Node run alive
@@ -34,6 +38,12 @@ export const sound = {
     if (!audio || !audio.unlocked) return;
     held.set(key, now());
     audio.sfxLoop({ id, key, x, y });
+  },
+  /** the place's ambience bed (demo/audio amb_<place>), cross-faded from the last one; waits for the unlock by
+   *  itself (a bed starting late is fine) @param {string} place */
+  ambience(place) {
+    wantBed = `amb_${place}`;   // the first place is entered before connect(): connect plays it
+    if (audio && typeof audio.playAmbience === 'function') audio.playAmbience(wantBed, { fade: 1.2 });
   },
   /** @param {string} key */
   stop(key) {

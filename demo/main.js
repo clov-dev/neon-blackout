@@ -208,6 +208,7 @@ function level(app, data) {
   return {
     camera: sim.cam,
     enter() {
+      sound.ambience('street');
       app.renderer.setEnvironment(ENV);
       app.renderer.preloadPalette('plan');
       app.setLayers(baked);                                    // the whole result: per-stage bake times in node-run.mjs

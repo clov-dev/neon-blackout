@@ -20,6 +20,7 @@ import {
 } from './engine/pixelcore.js';
 import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE, WARM } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
+import { sound } from './sound.js';
 import { createDash } from './dash.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -321,7 +322,7 @@ export function powerScene(back) {
     sim.reset();
     return {
       camera: cam,
-      enter() { app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('power'); app.setLayers(baked); },
+      enter() { sound.ambience('power'); app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('power'); app.setLayers(baked); },
       update(/** @type {number} */ dt) { sim.step(dt, app.input); },
       time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
       render(/** @type {any} */ r) {

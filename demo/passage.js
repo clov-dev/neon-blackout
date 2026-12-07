@@ -22,6 +22,7 @@ import {
 import { ART_RAMPS, CONC, GLASS, METAL, NEON, GRADE } from './art.js';
 import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './scene-art.js';
 import { createDash } from './dash.js';
+import { sound } from './sound.js';
 import { createCombat } from './combat.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
@@ -293,7 +294,7 @@ export function passageScene(back, next) {
     sim.reset();
     return {
       camera: cam,
-      enter() { app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('passage'); app.setLayers(baked); },
+      enter() { sound.ambience('passage'); app.renderer.setEnvironment(ENV); app.renderer.preloadPalette('passage'); app.setLayers(baked); },
       update(/** @type {number} */ dt) { sim.step(dt, app.input); },
       time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
       render(/** @type {any} */ r) {

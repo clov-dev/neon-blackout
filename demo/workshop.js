@@ -358,7 +358,7 @@ export function workshopScene(next) {
         const t = sim.boot++;
         if (t === 0) sound.play('tube_boot');
         HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
-        if (t === BOOT - 10) { say('이 불만은 꺼지지 않게 해.', { sfx: 'tape', hold: 3.4 }); sim.heard = true; }
+        if (t === BOOT - 10) { say('이 불빛만은 꺼지지 않게 해 줘.', { sfx: 'tape', hold: 3.4 }); sim.heard = true; }
         if (t === RISE) sim.ps.burst(sim.em.sparks, Math.round(sim.ctl.anim.x + 6), Math.round(sim.ctl.anim.y - 14), 6);
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);

@@ -1,0 +1,7 @@
+# pixelcore working files
+demo/.t0
+demo/shots/
+demo/out/
+node_modules/
+.DS_Store
+Thumbs.db

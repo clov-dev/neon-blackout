@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Neon Blackout — demo</title>
+<style>
+  /* The renderer draws the low-res frame at the largest whole-number scale that fits the canvas, letterboxed,
+     at device-pixel resolution. The canvas only has to fill the window; no fonts, no external files. */
+  html, body { margin: 0; height: 100%; background: #000; overflow: hidden; }
+  canvas {
+    display: block; width: 100vw; height: 100vh; outline: none;
+    image-rendering: pixelated; image-rendering: crisp-edges;
+  }
+  #err { position: fixed; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
+</style>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="pixelcore view"></canvas>
+<pre id="err"></pre>
+<script>
+  // WebGL2 missing or a startup error: say so on the page instead of a black screen.
+  // On Windows with an NVIDIA/D3D GPU the engine's composite shader crashes the GPU process (see docs/기획서.md):
+  // play.cmd starts Chrome with software WebGL (SwiftShader), which works.
+  const HINT = '\n\nWindows GPU 문제일 수 있어요: 저장소 루트의 play.cmd 로 실행하세요 (소프트웨어 렌더링).';
+  const show = (/** @type {string} */ m) => { document.getElementById('err').textContent = m + (/link failed|WebGL2|context lost/i.test(m) ? HINT : ''); };
+  addEventListener('error', (e) => show(String(e.message || e)));
+  addEventListener('unhandledrejection', (e) => show(String(e.reason && e.reason.stack || e.reason)));
+</script>
+<script type="module" src="main.js"></script>
+</body>
+</html>

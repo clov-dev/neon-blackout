@@ -1,0 +1,568 @@
+{
+ "size": [
+  480,
+  270
+ ],
+ "scene": [
+  3,
+  1
+ ],
+ "start": [
+  0.08,
+  1
+ ],
+ "planes": [
+  "mid",
+  "far"
+ ],
+ "backdrop": true,
+ "shapes": [
+  {
+   "id": "sky",
+   "plane": "sky",
+   "box": [
+    0,
+    0,
+    1,
+    1
+   ],
+   "tone": "#1c1834",
+   "form": "flat"
+  },
+  {
+   "id": "skyline",
+   "plane": "far",
+   "outline": [
+    [
+     0,
+     0.62
+    ],
+    [
+     0.03,
+     0.62
+    ],
+    [
+     0.03,
+     0.4
+    ],
+    [
+     0.07,
+     0.4
+    ],
+    [
+     0.07,
+     0.3
+    ],
+    [
+     0.1,
+     0.3
+    ],
+    [
+     0.1,
+     0.5
+    ],
+    [
+     0.15,
+     0.5
+    ],
+    [
+     0.15,
+     0.22
+    ],
+    [
+     0.19,
+     0.22
+    ],
+    [
+     0.19,
+     0.45
+    ],
+    [
+     0.25,
+     0.45
+    ],
+    [
+     0.25,
+     0.35
+    ],
+    [
+     0.3,
+     0.35
+    ],
+    [
+     0.3,
+     0.18
+    ],
+    [
+     0.33,
+     0.18
+    ],
+    [
+     0.33,
+     0.42
+    ],
+    [
+     0.4,
+     0.42
+    ],
+    [
+     0.4,
+     0.28
+    ],
+    [
+     0.45,
+     0.28
+    ],
+    [
+     0.45,
+     0.52
+    ],
+    [
+     0.51,
+     0.52
+    ],
+    [
+     0.51,
+     0.25
+    ],
+    [
+     0.55,
+     0.25
+    ],
+    [
+     0.55,
+     0.38
+    ],
+    [
+     0.62,
+     0.38
+    ],
+    [
+     0.62,
+     0.2
+    ],
+    [
+     0.66,
+     0.2
+    ],
+    [
+     0.66,
+     0.46
+    ],
+    [
+     0.72,
+     0.46
+    ],
+    [
+     0.72,
+     0.32
+    ],
+    [
+     0.78,
+     0.32
+    ],
+    [
+     0.78,
+     0.15
+    ],
+    [
+     0.81,
+     0.15
+    ],
+    [
+     0.81,
+     0.4
+    ],
+    [
+     0.88,
+     0.4
+    ],
+    [
+     0.88,
+     0.28
+    ],
+    [
+     0.93,
+     0.28
+    ],
+    [
+     0.93,
+     0.48
+    ],
+    [
+     1,
+     0.48
+    ],
+    [
+     1,
+     0.8
+    ],
+    [
+     0,
+     0.8
+    ]
+   ],
+   "tone": "#262038",
+   "form": "relief",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.025
+   }
+  },
+  {
+   "id": "tower_a",
+   "plane": "mid",
+   "box": [
+    0.03,
+    0.18,
+    0.11,
+    0.72
+   ],
+   "tone": "#3a3450",
+   "form": "flat",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.035
+   },
+   "gloss": 0.3,
+   "group": "tower"
+  },
+  {
+   "id": "tower_b",
+   "plane": "mid",
+   "box": [
+    0.4,
+    0.1,
+    0.13,
+    0.8
+   ],
+   "tone": "#363048",
+   "form": "flat",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.04
+   },
+   "gloss": 0.3,
+   "group": "tower"
+  },
+  {
+   "id": "tower_c",
+   "plane": "mid",
+   "box": [
+    0.76,
+    0.24,
+    0.12,
+    0.66
+   ],
+   "tone": "#3c3652",
+   "form": "flat",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.03
+   },
+   "gloss": 0.3,
+   "group": "tower"
+  },
+  {
+   "id": "overpass",
+   "plane": "mid",
+   "box": [
+    0.16,
+    0.44,
+    0.22,
+    0.06
+   ],
+   "tone": "#4a4458",
+   "form": {
+    "kind": "plane",
+    "pitch": 30
+   },
+   "pattern": "courses"
+  },
+  {
+   "id": "fallen_slab",
+   "plane": "mid",
+   "outline": [
+    [
+     0.38,
+     0.44
+    ],
+    [
+     0.4,
+     0.44
+    ],
+    [
+     0.48,
+     0.84
+    ],
+    [
+     0.45,
+     0.86
+    ]
+   ],
+   "tone": "#4a4458",
+   "form": "relief",
+   "pattern": "courses"
+  },
+  {
+   "id": "ground",
+   "plane": "play",
+   "box": [
+    0,
+    0.89,
+    1,
+    0.11
+   ],
+   "tone": "#2a2834",
+   "form": "flat",
+   "pattern": "tiles",
+   "reflect": 0.35,
+   "gloss": 0.6,
+   "role": "mass",
+   "cast": "slab"
+  },
+  {
+   "id": "barrier",
+   "plane": "play",
+   "box": [
+    0.3,
+    0.8,
+    0.035,
+    0.09
+   ],
+   "tone": "#5a5468",
+   "form": "relief",
+   "pattern": "courses",
+   "cast": "slab"
+  },
+  {
+   "id": "shop_a",
+   "plane": "play",
+   "box": [
+    0.1,
+    0.51,
+    0.12,
+    0.38
+   ],
+   "tone": "#403a50",
+   "form": "relief",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.022
+   }
+  },
+  {
+   "id": "shop_b",
+   "plane": "play",
+   "box": [
+    0.55,
+    0.47,
+    0.14,
+    0.42
+   ],
+   "tone": "#3c3a4e",
+   "form": "relief",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.022
+   }
+  },
+  {
+   "id": "shop_c",
+   "plane": "play",
+   "box": [
+    0.78,
+    0.55,
+    0.11,
+    0.34
+   ],
+   "tone": "#3a3650",
+   "form": "relief",
+   "pattern": {
+    "kind": "panels",
+    "cell": 0.022
+   }
+  },
+  {
+   "id": "neon_pink",
+   "plane": "play",
+   "box": [
+    0.135,
+    0.56,
+    0.02,
+    0.14
+   ],
+   "tone": "#ff3c8c",
+   "form": "flat",
+   "role": "light",
+   "emis": 115,
+   "cast": "none"
+  },
+  {
+   "id": "neon_cyan",
+   "plane": "play",
+   "box": [
+    0.59,
+    0.53,
+    0.05,
+    0.04
+   ],
+   "tone": "#2ee6ff",
+   "form": "flat",
+   "role": "light",
+   "emis": 115,
+   "cast": "none"
+  },
+  {
+   "id": "neon_amber",
+   "plane": "mid",
+   "box": [
+    0.445,
+    0.3,
+    0.02,
+    0.12
+   ],
+   "tone": "#ffb040",
+   "form": "flat",
+   "role": "light",
+   "emis": 110,
+   "cast": "none",
+   "moves": {
+    "op": "flicker",
+    "period": 2.3
+   }
+  },
+  {
+   "id": "neon_violet",
+   "plane": "play",
+   "box": [
+    0.81,
+    0.6,
+    0.04,
+    0.12
+   ],
+   "tone": "#b060ff",
+   "form": "flat",
+   "role": "light",
+   "emis": 115,
+   "cast": "none",
+   "moves": {
+    "op": "flicker",
+    "period": 0.7
+   }
+  },
+  {
+   "id": "pillar",
+   "plane": "fore",
+   "box": [
+    0.26,
+    0,
+    0.016,
+    1
+   ],
+   "tone": "#100e1a",
+   "form": {
+    "kind": "round",
+    "of": "cylinder"
+   }
+  }
+ ],
+ "light": {
+  "key": {
+   "azimuth": 120,
+   "elevation": 35,
+   "behind": false,
+   "color": "#6a74a8",
+   "intensity": 0.45
+  },
+  "fill": {
+   "near": 0.28,
+   "far": 0.38
+  },
+  "haze": {
+   "color": "#2e2846",
+   "from": 0.2,
+   "to": 0.7
+  },
+  "lamps": [
+   {
+    "x": 0.145,
+    "y": 0.63,
+    "radius": 0.38,
+    "color": "#ff3c8c",
+    "plane": "play"
+   },
+   {
+    "x": 0.615,
+    "y": 0.55,
+    "radius": 0.36,
+    "color": "#2ee6ff",
+    "plane": "play"
+   },
+   {
+    "x": 0.455,
+    "y": 0.36,
+    "radius": 0.3,
+    "color": "#ffb040",
+    "plane": "mid"
+   },
+   {
+    "x": 0.83,
+    "y": 0.66,
+    "radius": 0.34,
+    "color": "#b060ff",
+    "plane": "play"
+   }
+  ],
+  "mirrors": [
+   {
+    "axis": "y",
+    "line": 0.89,
+    "plane": "play"
+   }
+  ]
+ },
+ "motion": [],
+ "regions": [
+  {
+   "name": "street-pink",
+   "box": [
+    0.08,
+    0.89,
+    0.14,
+    0.11
+   ],
+   "shape": "ground"
+  },
+  {
+   "name": "shop-wall",
+   "box": [
+    0.1,
+    0.51,
+    0.12,
+    0.38
+   ],
+   "shape": "shop_a"
+  },
+  {
+   "name": "mid-tower",
+   "box": [
+    0.03,
+    0.18,
+    0.11,
+    0.72
+   ],
+   "shape": "tower_a"
+  },
+  {
+   "name": "skyline",
+   "box": [
+    0,
+    0.15,
+    1,
+    0.65
+   ],
+   "shape": "skyline"
+  }
+ ]
+}

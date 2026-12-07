@@ -1,0 +1,27 @@
+<!doctype html>
+<meta charset="utf-8">
+<canvas id="view" width="480" height="270"></canvas>
+<script type="module">
+// Diagnostic page: records every program link failure with its shaders' info, then boots the game.
+const P = WebGL2RenderingContext.prototype;
+const origSrc = P.shaderSource, origLink = P.linkProgram;
+window.__dbg = { fails: [], srcs: new Map() };
+// ?rep=FROM~TO|FROM2~TO2 : string replacements applied to every shader (bisecting a driver failure)
+const reps = (new URLSearchParams(location.search).get('rep') || '').split('|').filter(Boolean).map((r) => r.split('~'));
+P.shaderSource = function (sh, src) { for (const [a, b] of reps) src = src.split(a).join(b); window.__dbg.srcs.set(sh, src); return origSrc.call(this, sh, src); };
+P.linkProgram = function (prog) {
+  origLink.call(this, prog);
+  if (!this.getProgramParameter(prog, this.LINK_STATUS)) {
+    const ext = this.getExtension('WEBGL_debug_shaders');
+    const sh = this.getAttachedShaders(prog) || [];
+    window.__dbg.fails.push({
+      log: this.getProgramInfoLog(prog),
+      shaders: sh.map((s) => ({ type: this.getShaderParameter(s, this.SHADER_TYPE), ok: this.getShaderParameter(s, this.COMPILE_STATUS),
+        src: window.__dbg.srcs.get(s), translated: ext ? ext.getTranslatedShaderSource(s) : null })),
+      limits: { fragUniformVec: this.getParameter(this.MAX_FRAGMENT_UNIFORM_VECTORS), texUnits: this.getParameter(this.MAX_TEXTURE_IMAGE_UNITS),
+        varyings: this.getParameter(this.MAX_VARYING_VECTORS) },
+    });
+  }
+};
+try { await import('./main.js'); } catch (e) { window.__dbg.err = String(e); }
+</script>

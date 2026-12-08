@@ -236,7 +236,7 @@ export function createBoss(o) {
         if (A.x > o.wake && b.resume > 0) { b.state = 'wake'; b.t = T.WAKE - 30; sound.play('drone_alert', b.x, b.y); sound.music('boss'); }
         else if (A.x > o.wake) {
           b.state = 'wake'; b.t = 0; sound.play('boss_wake', b.x, b.y); sound.music('boss');
-          if (!woken) say('등록 안 된 불빛. 끕니다.', { sfx: 'speaker', hold: 2.2 });
+          if (!woken) say('등록 안 된 광원. 제거한다.', { sfx: 'speaker', hold: 2.2 });
           woken = true;
           if (cam && cam.addTrauma) cam.addTrauma(0.25);
         }

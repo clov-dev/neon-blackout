@@ -7,6 +7,7 @@
 //   const chalk = createChalk(ROWS, x, y);   chalk.draw(B, alpha)   (scene px, the top left of the first row)
 import { liveStyle, Z } from './engine/pixelcore.js';
 import { stampKo, measureKo } from './hangul.js';
+import { tr } from './lang.js';
 
 /** chalk on a dark wall: a dusty white, a little self-lit so it reads in the gloom */
 const CHALK = 0xd6d0de, CHALK_DIM = 0x8a8496;
@@ -57,8 +58,9 @@ export function createChalk(rows, x, y) {
           text(B, cap, cx + Math.round((w - width(cap)) / 2), y0 + 3, c);
           cx += w + 2;
         }
-        stampKo(B, word, cx + 3, y0, c);
-        cx += 3 + measureKo(word) + 5;
+        const wd = tr(word);
+        stampKo(B, wd, cx + 3, y0, c);
+        cx += 3 + measureKo(wd) + 5;
         text(B, '/', cx, y0 + 3, CHALK_DIM);
         text(B, alt, cx + 6, y0 + 3, CHALK_DIM);
       });

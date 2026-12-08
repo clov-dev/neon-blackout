@@ -15,11 +15,12 @@ import { draw } from './engine/ui/font.js';
 import { FONT_KO, measureKo, stampKo } from './hangul.js';
 import { EYE, SHELL, TUBE } from './hero.js';
 import { sound } from './sound.js';
+import { tr, lang } from './lang.js';
 
 const INK = SHELL[0], PAPER = EYE[2], TEXT = 0xe8e2d4, CPS = 11;
 
 // ---- subtitles ---------------------------------------------------------------------------------------------------
-/** @type {{ text: string, t0: number, hold: number } | null} */ let line = null;
+/** @type {{ text: string, t0: number, hold: number, cps: number } | null} */ let line = null;
 /** seconds on the game's own clock (main.js: setClock(() => app.tick * STEP)): a line keeps pace with play, through
  *  hitches and stepped captures; wall time until it is set */
 let clock = () => (typeof performance !== 'undefined' ? performance.now() : Date.now()) / 1000;
@@ -28,11 +29,11 @@ export function setClock(f) { clock = f; }
 
 /** Show a line at the bottom of the screen. @param {string} text @param {{ sfx?: string, hold?: number }} [o] */
 export function say(text, o = {}) {
-  line = { text, t0: clock(), hold: o.hold ?? 3.2 };
+  line = { text: tr(text), t0: clock(), hold: o.hold ?? 3.2, cps: lang() === 'en' ? CPS * 2 : CPS };   // English runs about twice the letters: typed twice as fast, same time on screen
   if (o.sfx) sound.play(o.sfx);
 }
 /** true while a subtitle is still being typed */
-export function typing() { return !!line && (clock() - line.t0) * CPS < [...line.text].length; }
+export function typing() { return !!line && (clock() - line.t0) * line.cps < [...line.text].length; }
 /** forget the current subtitle (a scene switch) */
 export function hush() { line = null; }
 
@@ -57,7 +58,7 @@ export function drawUi(ui, W, H) {
 /** @param {any} ui @param {number} W @param {number} H */
 function drawLine(ui, W, H) {
   if (!line) return;
-  const t = clock() - line.t0, n = [...line.text].length, typed = Math.min(n, Math.floor(t * CPS)), end = n / CPS + line.hold;
+  const t = clock() - line.t0, n = [...line.text].length, typed = Math.min(n, Math.floor(t * line.cps)), end = n / line.cps + line.hold;
   if (t > end + 0.6) { line = null; return; }
   const alpha = t > end ? 1 - (t - end) / 0.6 : 1;
   draw(ui, line.text, W >> 1, H - 30, { font: FONT_KO, color: TEXT, outline: 0x08070c, shadow: 0x08070c, align: 'center', alpha, maxChars: typed });
@@ -75,6 +76,7 @@ const S_CAPTION = liveStyle({ z: Z.HERO - 0.02, occ: 0, emis: 85, emisGI: 0, out
  * @param {number} [reach]
  */
 export function createNote(text, x, y, reach = 40) {
+  text = tr(text);
   const lines = text.split('\n'), w = Math.max(...lines.map(measureKo)) + 10, h = lines.length * 14 + 6;
   let open = 0;
   return {
@@ -101,6 +103,7 @@ export function createNote(text, x, y, reach = 40) {
  * @param {number} [color]
  */
 export function createTicker(text, box, color = TUBE[2]) {
+  text = tr(text);
   const [bx, by, bw, bh] = box, span = measureKo(text) + 40;
   let t = 0;
   return {
@@ -122,6 +125,7 @@ export function createTicker(text, box, color = TUBE[2]) {
  * @param {number} y top (scene px)
  */
 export function createCaption(text, x, y) {
+  text = tr(text);
   const chars = [...text], cut = chars.indexOf('—') < 0 ? chars.length : chars.indexOf('—') + 1;
   let t = -1;
   return {

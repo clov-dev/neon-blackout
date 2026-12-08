@@ -2,7 +2,7 @@
 // NEON BLACKOUT — the epilogue: the city outside, after the tube went into its socket. No words of the robot's, one of
 // the city's. The street seen from its far end, in the rain, nobody on it; high on a dark block one window burns
 // steady green (the power room's, the one light the tube now keeps). A patrol drone comes in, stops at the window and
-// scans it: "등록된 불빛." (a registered light: the light it hunted all game, now let be). It flies on. Black, then the
+// scans it: "등록된 광원." (a registered light: the light it hunted all game, now let be). It flies on. Black, then the
 // title, lit this time (menu.js, ending).
 //
 //   const ep = createEpilogue(W, H);   ep.update() → true when it is over · ep.draw(B, r, camX, camY) · ep.drawUi(ui)
@@ -44,7 +44,7 @@ export function createEpilogue(W, H) {
     update() {
       t++;
       if (t === T.SCAN) sound.play('laser_charge');
-      if (t === T.SAY) say('등록된 불빛.', { sfx: 'speaker', hold: 2.4 });
+      if (t === T.SAY) say('등록된 광원.', { sfx: 'speaker', hold: 2.4 });
       return t >= T.END;
     },
     /** @param {any} B @param {any} r @param {number} camX @param {number} camY */

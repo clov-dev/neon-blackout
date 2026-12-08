@@ -322,7 +322,7 @@ export function powerScene(back) {
       }
     };
     /** the owner's chalk by the socket: hold ↓ facing it (the guard) to plug the tube in. It shows once the way is open */
-    sim.chalk = createChalk([[['v'], '꽂기', 'S']], SOCKET.x - px(118), SOCKET.y - px(40)); sim.chalkA = 0;
+    sim.chalk = createChalk([[['v'], '꽂기', 'S']], SOCKET.x - px(140), SOCKET.y - px(40)); sim.chalkA = 0;
     sim.tag = createNote('여기라면\n꺼지지 않아.', SOCKET.x + px(18), SOCKET.y - px(16), 44);   // the owner's tag on the socket: the answer to his recording (the light that must not go out). It opens only once the machine is down
     /** the room's lamps on or off (the boss's third stage cuts them) @param {boolean} on */
     const roomLights = (on) => { sim.dark = !on; for (const l of sim.lamps ?? []) (on ? l.ignite() : l.douse()); app.renderer?.setEnvironment?.(on ? ENV : DARK_ENV); };

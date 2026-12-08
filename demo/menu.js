@@ -18,6 +18,7 @@ import { draw, FONT_UI, FONT_TINY } from './engine/ui/font.js';
 import { FONT_KO, measureKo } from './hangul.js';
 import { NEON } from './art.js';
 import { sound } from './sound.js';
+import { tr, lang, setLang, statsLine } from './lang.js';
 
 const TITLE = ['NEON', 'BLACKOUT'];
 /** one font px of the sign = K scene px: a K × K cell with a hot 1 px core, so the letters read as bent tube */
@@ -68,7 +69,9 @@ export function createMenu(app, W, H, o = {}) {
   let t = 0, page = 'main', sel = 0, going = -1, mode = 'start', msg = '', msgT = 0;
   const vol = (/** @type {string} */ b) => (app.audio && typeof app.audio.getVolume === 'function' ? app.audio.getVolume(b) : 1);
   const setVol = (/** @type {string} */ b, /** @type {number} */ v) => { if (app.audio && typeof app.audio.setVolume === 'function') app.audio.setVolume(b, Math.round(Math.min(1, Math.max(0, v)) * 10) / 10); };
-  const items = () => (page === 'main' ? TOP.length : BUSES.length + 1);
+  /** settings: the four volumes, the language, back */
+  const LANG_ROW = BUSES.length, BACK_ROW = BUSES.length + 1;
+  const items = () => (page === 'main' ? TOP.length : BUSES.length + 2);
   /** the rows' screen boxes, for the mouse @returns {number[][]} */
   const rows = () => {
     const n = items(), y0 = page === 'main' && !pause ? Math.round(H * 0.75) - (n - 2) * 9 : Math.round(H * 0.42);   // under the shop sign; settings over a dark card
@@ -128,7 +131,8 @@ export function createMenu(app, W, H, o = {}) {
           setVol(b, vol(b) + dx * 0.1);
           if (b !== 'ambience') sound.play('punch_hit');      // hear the level (the ambience is already playing)
         }
-        if ((ok && sel === BUSES.length) || input.pressed('cancel')) { page = 'main'; sel = TOP.indexOf('설정'); sound.play('guard'); }
+        if (sel === LANG_ROW && (dx || ok)) { setLang(lang() === 'ko' ? 'en' : 'ko'); sound.play('guard'); }
+        if ((ok && sel === BACK_ROW) || input.pressed('cancel')) { page = 'main'; sel = TOP.indexOf('설정'); sound.play('guard'); }
       }
       return null;
     },
@@ -179,6 +183,7 @@ export function createMenu(app, W, H, o = {}) {
       const row = (/** @type {string} */ s, /** @type {number} */ i, /** @type {string} */ [right] = []) => {
         const [x, y] = R[i], on = i === sel, c = on ? TEXT : DIM;
         const tx = right === undefined ? W / 2 : x + 12;
+        s = tr(s);
         draw(ui, s, tx, y + 3, { font: FONT_KO, color: c, outline: INK, align: right === undefined ? 'center' : 'left' });
         if (right !== undefined) draw(ui, right, x + 180 - 12, y + 3, { font: FONT_KO, color: c, outline: INK, align: 'right' });
         if (on) {
@@ -195,12 +200,13 @@ export function createMenu(app, W, H, o = {}) {
       if (page === 'main') TOP.forEach((s, i) => row(s, i));
       else {
         BUSES.forEach(([s, b], i) => row(s, i, [`< ${Math.round(vol(b) * 100)}% >`]));
-        row('돌아가기', BUSES.length);
+        row('언어', LANG_ROW, [lang() === 'ko' ? '< 한국어 >' : '< English >']);
+        row('돌아가기', BACK_ROW);
       }
       if (ending && o.run && page === 'main' && !pause) {   // after the epilogue: the end, and how the run went
         const s = Math.round(o.run.ticks / 60), a = Math.min(1, t / 90);
-        draw(ui, '끝', W / 2, Math.round(H * 0.44), { font: FONT_KO, color: TEXT, outline: INK, align: 'center', alpha: a });
-        draw(ui, `플레이 시간 ${Math.floor(s / 60)}분 ${s % 60}초   꺼진 횟수 ${o.run.outs}번`, W / 2, Math.round(H * 0.44) + 16, { font: FONT_KO, color: DIM, outline: INK, align: 'center', alpha: a });
+        draw(ui, tr('끝'), W / 2, Math.round(H * 0.44), { font: FONT_KO, color: TEXT, outline: INK, align: 'center', alpha: a });
+        draw(ui, statsLine(s, o.run.outs), W / 2, Math.round(H * 0.44) + 16, { font: FONT_KO, color: DIM, outline: INK, align: 'center', alpha: a });
       }
       if (msgT > 0 && page === 'main') {
         const [, y] = R[R.length - 1];

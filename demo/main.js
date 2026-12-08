@@ -42,6 +42,7 @@ import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { createMenu } from './menu.js';
+import { tr } from './lang.js';
 import { createEpilogue } from './epilogue.js';
 import { resetBossRun, bossRun, setBossRun } from './boss.js';
 import { loadSave, writeSave, clearSave, run, resetRun } from './save.js';
@@ -339,7 +340,7 @@ const withPause = (/** @type {string} */ name, make) => (/** @type {any} */ a, /
       }
       const r = card.update(a.input);
       if (r === 'resume') open = false;
-      else if (r === 'save') card.notice(save() ? '저장됨' : '저장 안 됨');
+      else if (r === 'save') card.notice(tr(save() ? '저장됨' : '저장 안 됨'));
       else if (r === 'title') { open = false; a.switchTo('menu'); }
     },
     drawUi(/** @type {any} */ ui) { sc.drawUi?.(ui); if (open) card.drawUi(ui); },

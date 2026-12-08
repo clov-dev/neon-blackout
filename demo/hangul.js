@@ -8,6 +8,8 @@
 //   measureKo(text)         px width of one line
 //   stampKo(B, text, x, y, color, clip?)   draw into a live batch (scene px) through B.rect; clip = [x0, y0, x1, y1]
 
+import { FONT_UI } from './engine/ui/font.js';
+
 /** syllable → 12 rows of 12 px as hex */
 const G = {
   이: '004384444444444444444444384004004000', 불: '2043fc2043fc7fe0203fc0043fc2003fc000', 만: '7c44444444474447c40040042002003fc000',
@@ -40,6 +42,12 @@ const G = {
   록: '3fc0043fc2003fc0207fe0003fc004004000',
   안: '3844444444474443840040042002003fc000',
   끕: '3bc0840841087fe0000002043fc2043fc000',
+  한: '384004fe42874444443840042002003fc000',
+  국: '3fc0040040087fe0200203fc004004004000',
+  언: '38444447c4444443840040042002003fc000',
+  을: '1f82041f80007fe0003fc0043fc2003fc000',
+  는: '2002002003fc0000007fe0002002003fc000',
+  중: '3fc0200d030c0007fe0201f82042041f8000',
   하: '384004fe4004384447444444384004004000', 새: '02422422422423c2245245248a4024004000', 저: '004fe410410413c284284444824004004000',
   장: '7f40840871442244140001f82042041f8000', 됨: '3e42042043e40847f40003fc2042043fc000',
   된: '7e44044047e40840847fc0042002003fc000', 그: '0003fc0040040040040040080087fe000000', 뒤: '0043f42042043f40047fc084084084004000', 로: '0003fc0043fc2002003fc0200207fe000000', 았: '384444447444384004000088088154222000',
@@ -48,6 +56,7 @@ const G = {
 /** Latin and punctuation the lines need, as string art on the same 11 px body (rows top to bottom) */
 const P = {
   '.': ['', '', '', '', '', '', '', '', '##', '##'],
+  '…': ['', '', '', '', '', '', '', '', '#.#.#'],
   ',': ['', '', '', '', '', '', '', '', '##', '##', '#'],
   '%': ['', '', '##...#', '##..#', '...#', '..#', '.#', '#..##', '...##'],
   '0': ['', '', '.###', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###'],
@@ -85,6 +94,16 @@ function fromArt(rows) {
 const glyphs = new Map();
 for (const [ch, hex] of Object.entries(G)) glyphs.set(ch.charCodeAt(0), fromHex(hex));
 for (const [ch, rows] of Object.entries(P)) glyphs.set(ch.charCodeAt(0), fromArt(rows));
+// Latin for the English lines: every printable ASCII char this face lacks, from the engine's 5 × 7 UI font, set on
+// the same body as the digits above (its cap top on row 2)
+for (let c = 33; c < 127; c++) {
+  if (glyphs.has(c)) continue;
+  const g = FONT_UI.glyphs.get(c);
+  if (!g || !g.bits) continue;
+  const bits = new Uint8Array(g.w * H);
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) if (g.bits[j * g.w + i] && j + g.yo + 2 < H) bits[(j + g.yo + 2) * g.w + i] = 1;
+  glyphs.set(c, { bits, w: g.w, h: H, adv: g.adv, yo: 0 });
+}
 const BOX = fromArt(['', '#########', '#.......#', '#.......#', '#.......#', '#.......#', '#.......#', '#.......#', '#########']);
 
 /** @type {any} */

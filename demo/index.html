@@ -12,26 +12,27 @@
     display: block; width: 100vw; height: 100vh; outline: none;
     image-rendering: pixelated; image-rendering: crisp-edges;
   }
-  #load {
-    position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 22px;
-    background: #050409; color: #8a8496; font: 13px/1.4 monospace; transition: opacity .6s; z-index: 2;
-  }
+  /* the loading card: loader.js draws it in low-res canvases, shown at a whole scale; CSS moves only opacity and
+     transform, which keep running while main.js bakes the scenes */
+  #load { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: #06050a; transition: opacity .6s; z-index: 2; }
   #load.gone { opacity: 0; pointer-events: none; }
-  #load h1 {
-    margin: 0; font: bold 34px/1 monospace; letter-spacing: 6px; color: #ff4fa8;
-    text-shadow: 0 0 6px #ff4fa8, 0 0 18px #a02a70; animation: buzz 2.4s steps(1) infinite;
-  }
-  #load .tube { width: 12px; height: 46px; border: 2px solid #2b2733; padding: 2px; }
-  #load .tube i { display: block; width: 100%; height: 100%; background: #6dff8a; box-shadow: 0 0 10px #6dff8a; animation: boot 1.6s steps(1) infinite; }
-  @keyframes buzz { 0%, 100% { opacity: 1; } 61% { opacity: .35; } 63% { opacity: 1; } 66% { opacity: .5; } 68% { opacity: 1; } }
-  @keyframes boot { 0%, 100% { opacity: .15; } 20% { opacity: 1; } 24% { opacity: .3; } 30%, 80% { opacity: 1; } }
+  #load .stage { position: relative; width: calc(240px * var(--s, 3)); height: calc(135px * var(--s, 3)); overflow: hidden; }
+  #load canvas { position: absolute; left: 0; top: 0; width: 100%; height: 100%; image-rendering: pixelated; image-rendering: crisp-edges; }
+  #load canvas.rain { height: 200%; animation: rain .5s steps(9) infinite; opacity: .8; }
+  #load canvas.title { filter: drop-shadow(0 0 calc(2px * var(--s, 3)) rgba(255, 79, 168, .45)); animation: dip 7s steps(1) infinite; }
+  #load canvas.weak { filter: drop-shadow(0 0 calc(2px * var(--s, 3)) rgba(255, 79, 168, .45)); animation: fail 2.9s steps(1) infinite; }
+  #load canvas.tube { filter: drop-shadow(0 0 calc(3px * var(--s, 3)) rgba(109, 255, 138, .5)); animation: boot 1.8s steps(1) infinite; }
+  @keyframes rain { from { transform: translateY(-50%); } to { transform: translateY(0); } }
+  @keyframes dip { 0%, 100% { opacity: 1; } 96% { opacity: .55; } 97% { opacity: 1; } }
+  @keyframes fail { 0%, 100% { opacity: 1; } 3% { opacity: 0; } 6% { opacity: 1; } 34% { opacity: 0; } 36% { opacity: 1; } 70% { opacity: 0; } 82% { opacity: 1; } }
+  @keyframes boot { 0%, 100% { opacity: .1; } 12% { opacity: 1; } 16% { opacity: .2; } 22% { opacity: 1; } 26% { opacity: .35; } 32%, 88% { opacity: 1; } }
   #err { position: fixed; z-index: 3; left: 8px; bottom: 8px; color: #e66; font: 12px/1.4 monospace; white-space: pre-wrap; }
 </style>
 </head>
 <body>
 <canvas id="view" tabindex="0" aria-label="pixelcore view"></canvas>
 <!-- shown at once, before the modules load and the shaders compile; main.js fades it out on the first frames -->
-<div id="load"><h1>NEON BLACKOUT</h1><div class="tube"><i></i></div><div id="loadmsg">불을 켜는 중…</div></div>
+<div id="load"></div>
 <pre id="err"></pre>
 <script>
   // WebGL2 missing or a startup error: say so on the page instead of a black screen.
@@ -41,6 +42,7 @@
   addEventListener('error', (e) => show(String(e.message || e)));
   addEventListener('unhandledrejection', (e) => show(String(e.reason && e.reason.stack || e.reason)));
 </script>
+<script type="module" src="loader.js"></script>
 <script type="module" src="main.js"></script>
 </body>
 </html>

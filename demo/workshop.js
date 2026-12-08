@@ -493,7 +493,7 @@ export function flashbackScene(next) {
           if (t === 40) say('정전이 시작된 밤', { hold: 2.4 });
           for (const sg of SIGNS) if (t === sg[5]) sound.play('neon_die', DOORWAY.x + sg[0], DOORWAY.y + sg[1]);
           if (t === 375) sim.lamps[2].douse();
-          if (t === 420) say('등록 안 된 불빛. 끕니다.', { sfx: 'speaker', hold: 2.2 });
+          if (t === 420) say('등록 안 된 광원. 제거한다.', { sfx: 'speaker', hold: 2.2 });
           break;
         case 'give':
           if (t === 70) OWNER.set({ pose: 'give' });

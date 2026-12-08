@@ -25,15 +25,16 @@ const K = 3;
 /** the letter that is failing (in 'BLACKOUT': the second O), the one the eye goes to */
 const WEAK = [1, 6];
 const PINK = NEON.pink, CYAN = NEON.cyan;
-const S_TUBE = liveStyle({ z: Z.WALL - 0.01, occ: 0, emis: 110, emisGI: 0, outline: null, shade: 'flat' });
-const S_CORE = liveStyle({ z: Z.WALL - 0.011, occ: 0, emis: 130, emisGI: 0, outline: null, shade: 'flat' });
+const S_TUBE = liveStyle({ z: Z.WALL - 0.01, occ: 0, emis: 96, emisGI: 0, outline: null, shade: 'flat' });
+const S_CORE = liveStyle({ z: Z.WALL - 0.011, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' });
 const S_DEAD = liveStyle({ z: Z.WALL - 0.01, occ: 0, emis: 0, emisGI: 0, outline: null, shade: 'flat' });
 const S_REFL = liveStyle({ z: Z.FRONT - 0.01, occ: 0, emis: 75, emisGI: 0, outline: null, shade: 'flat' });
 const SIGN_LIGHT = { kind: 'point', x: 0, y: 0, z: 40, color: hexToLinear(PINK[2]), intensity: 0.5, radius: 150, soft: true, name: 'title' };
 
-const MAIN = ['시작', '설정'];
+/** the title: with a save, 이어하기 opens the saved place and 새로 시작 the night before again */
+const MAIN = ['시작', '설정'], MAIN_SAVED = ['이어하기', '새로 시작', '설정'];
 /** the pause card in play (Esc): go on, the same settings, or back to the title */
-const PAUSE = ['계속', '설정', '메인 메뉴'];
+const PAUSE = ['계속', '저장하기', '설정', '메인 메뉴'];
 const BUSES = [['전체 소리', 'master'], ['효과음', 'sfx'], ['환경음', 'ambience']];
 const TEXT = 0xe8e2d4, DIM = 0x8a8498, INK = 0x08070c;
 /** the start: the sign buzzes (ticks), goes out, a beat of dark, then the workshop */
@@ -57,18 +58,18 @@ const LINES = TITLE.map((t) => inkOf(FONT_UI, t));
 
 /**
  * @param {any} app @param {number} W @param {number} H
- * @param {{ pause?: boolean, ending?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title
+ * @param {{ pause?: boolean, ending?: boolean, saved?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title
  *   sign · ending: after the socket: the sign is lit and steady, no letter failing (it buzzes again from the next start)
  */
 export function createMenu(app, W, H, o = {}) {
-  const pause = !!o.pause, ending = !!o.ending, TOP = pause ? PAUSE : MAIN;
-  let t = 0, page = 'main', sel = 0, going = -1;
+  const pause = !!o.pause, ending = !!o.ending, TOP = pause ? PAUSE : o.saved ? MAIN_SAVED : MAIN;
+  let t = 0, page = 'main', sel = 0, going = -1, mode = 'start', msg = '', msgT = 0;
   const vol = (/** @type {string} */ b) => (app.audio && typeof app.audio.getVolume === 'function' ? app.audio.getVolume(b) : 1);
   const setVol = (/** @type {string} */ b, /** @type {number} */ v) => { if (app.audio && typeof app.audio.setVolume === 'function') app.audio.setVolume(b, Math.round(Math.min(1, Math.max(0, v)) * 10) / 10); };
   const items = () => (page === 'main' ? TOP.length : BUSES.length + 1);
   /** the rows' screen boxes, for the mouse @returns {number[][]} */
   const rows = () => {
-    const n = items(), y0 = page === 'main' && !pause ? Math.round(H * 0.75) : Math.round(H * 0.42);   // under the shop sign; settings over a dark card
+    const n = items(), y0 = page === 'main' && !pause ? Math.round(H * 0.75) - (n - 2) * 9 : Math.round(H * 0.42);   // under the shop sign; settings over a dark card
     return Array.from({ length: n }, (_, i) => [W / 2 - 90, y0 + i * 18 - 3, 180, 17]);
   };
 
@@ -87,12 +88,15 @@ export function createMenu(app, W, H, o = {}) {
     get page() { return page; },
     get going() { return going >= 0; },
     /** back to the first item of the first page (the pause card opening) */
-    reset() { page = 'main'; sel = 0; },
-    /** @param {any} input @returns {'start' | 'resume' | 'title' | null} start: the title sign is out (menu);
+    reset() { page = 'main'; sel = 0; msgT = 0; },
+    /** a short line under the card (저장됨) @param {string} s */
+    notice(s) { msg = s; msgT = 100; },
+    /** @param {any} input @returns {'start' | 'continue' | 'resume' | 'save' | 'title' | null} start / continue: the title sign is out (menu);
      *  resume / title: the pause card's 계속 (or Esc) / 메인 메뉴 */
     update(input) {
       t++;
-      if (going >= 0) { going++; if (going === 1) sound.play('tube_out'); return going >= CUT + DARK ? 'start' : null; }
+      if (msgT > 0) msgT--;
+      if (going >= 0) { going++; if (going === 1) sound.play('tube_out'); return going >= CUT + DARK ? /** @type {'start' | 'continue'} */ (mode) : null; }
       const n = items(), P = input.pointer;
       if (input.pressed('up')) { sel = (sel + n - 1) % n; sound.play('step_1'); }
       if (input.pressed('down')) { sel = (sel + 1) % n; sound.play('step_1'); }
@@ -105,20 +109,22 @@ export function createMenu(app, W, H, o = {}) {
           if (page === 'settings' && hit < BUSES.length) dx = P.x < W / 2 + 40 ? -1 : 1; else ok = true;
         }
       }
-      if (page === 'main' && pause) {
-        if ((ok && sel === 0) || input.pressed('cancel')) { sound.play('guard'); return 'resume'; }
-        if (ok && sel === 1) { page = 'settings'; sel = 0; sound.play('guard'); }
-        if (ok && sel === 2) { sound.play('tube_out'); return 'title'; }
+      const pick = ok && page === 'main' ? TOP[sel] : '';
+      if (pick === '설정') { page = 'settings'; sel = 0; sound.play('guard'); }
+      else if (page === 'main' && pause) {
+        if (pick === '계속' || input.pressed('cancel')) { sound.play('guard'); return 'resume'; }
+        if (pick === '저장하기') { sound.play('guard'); return 'save'; }
+        if (pick === '메인 메뉴') { sound.play('tube_out'); return 'title'; }
       } else if (page === 'main') {
-        if (ok && sel === 0) going = 0;
-        else if (ok && sel === 1) { page = 'settings'; sel = 0; sound.play('guard'); }
+        if (pick === '이어하기') { mode = 'continue'; going = 0; }
+        else if (pick) { mode = 'start'; going = 0; }
       } else {
         if (sel < BUSES.length && dx) {
           const b = BUSES[sel][1];
           setVol(b, vol(b) + dx * 0.1);
           if (b !== 'ambience') sound.play('punch_hit');      // hear the level (the ambience is already playing)
         }
-        if ((ok && sel === BUSES.length) || input.pressed('cancel')) { page = 'main'; sel = 1; sound.play('guard'); }
+        if ((ok && sel === BUSES.length) || input.pressed('cancel')) { page = 'main'; sel = TOP.indexOf('설정'); sound.play('guard'); }
       }
       return null;
     },
@@ -186,6 +192,10 @@ export function createMenu(app, W, H, o = {}) {
       else {
         BUSES.forEach(([s, b], i) => row(s, i, [`< ${Math.round(vol(b) * 100)}% >`]));
         row('돌아가기', BUSES.length);
+      }
+      if (msgT > 0 && page === 'main') {
+        const [, y] = R[R.length - 1];
+        draw(ui, msg, W / 2, y + 26, { font: FONT_KO, color: PINK[2], outline: INK, align: 'center', alpha: Math.min(1, msgT / 20) });
       }
       draw(ui, page === 'main' ? (pause ? 'ENTER  SPACE  Z  -  ESC' : 'ENTER  SPACE  Z') : 'LEFT RIGHT  -  ESC  X', W - 6, 6, { font: FONT_TINY, color: DIM, outline: INK, align: 'right' });
     },

@@ -8,9 +8,10 @@
 //   1  LASER   it aims (the beam goes solid and blinks) and fires THREE bolts on a steady beat. Each one must be met
 //              by a fresh guard (↓ pressed just before it lands): a guard held through the burst only blocks the 2nd
 //              and 3rd, and blocks cost the tube. A bolt thrown back flies at the core.
-//   2  CLAW    it rides over the hero, raises a claw, and drives it into the floor. Guarded just as it lands, the
-//              claw sticks and the body sags to the floor: punch the core. Missed, the claw sticks a moment and
-//              CURRENT runs out both ways along the wet floor: jump it.
+//   2  CLAW    it rides over the hero, raises a claw, and drives it into the floor. The claw sticks and the body
+//              sags after it, low enough to punch the core. Guarded just as it lands, it sags longer and there is
+//              no current; dodged, CURRENT runs out both ways along the wet floor first (feet on the floor only):
+//              jump it, then punch.
 //   3  DARK    it cuts the room's lights. The only light is the hero's tube and the boss's aim; it aims on an uneven
 //              beat (no rhythm to lean on) and fires single bolts. Throw three back.
 // Each stage takes three hits on the core. Then it powers down and rolls back along its rail: the way to the socket
@@ -25,7 +26,7 @@ import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixel
 import { NEON } from './art.js';
 import { SHELL, LEGS, TUBE, ATTACK } from './hero.js';
 import { sound } from './sound.js';
-import { say } from './speech.js';
+import { say, curtain } from './speech.js';
 
 const PINK = NEON.pink, VIOLET = NEON.violet, AMBER = NEON.amber, CYAN = NEON.cyan;
 const PINK_LIGHT = hexToLinear(PINK[2]), GREEN_LIGHT = hexToLinear(TUBE[1]), VIOLET_LIGHT = hexToLinear(VIOLET[2]), CYAN_LIGHT = hexToLinear(CYAN[2]);
@@ -34,7 +35,7 @@ const G = { PARRY: 18, DRAIN: 1 / 240, BLOCK: 0.34, REGEN: 1 / 150, BROKEN: 90 }
 const HERO_HITS = 3, OUT_T = 80, CORE_HP = 3;
 /** ticks: waking, a stage's change, the aim (and its still part), the burst's beat, the claw raised, its drop,
  *  stuck (missed), sagged (guarded), a flinch */
-const T = { WAKE: 170, SHIFT: 110, AIM: 50, HOLD: 16, BEAT: 30, RAISE: 40, DROP: 10, STUCK: 70, SAG: 170, FLINCH: 30, COOL: 50 };
+const T = { WAKE: 170, SHIFT: 110, AIM: 50, HOLD: 16, BEAT: 30, RAISE: 40, DROP: 10, STUCK: 140, SAG: 190, FLINCH: 30, COOL: 50 };
 /** px/s: the trolley, a bolt, a thrown-back bolt, the current on the floor */
 const V = { RAIL: 70, BOLT: 190, BOLT3: 215, BACK: 300, CURRENT: 120 };
 /** the body: half width and half height (scene px); the core's radius */
@@ -148,7 +149,7 @@ export function createBoss(o) {
     f.freeze = 6;
     spark(A.x, A.y - 14, 9, EM.sparks, PINK_LIGHT);
     sound.play('hurt', A.x, A.y);
-    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); }
+    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); curtain(OUT_T / 60, 0.6, 1.0); }   // the tube goes out: black, a beat, the room again
   };
   const breakGuard = () => {
     act.energy = 0; act.broken = G.BROKEN; act.guard = false; act.guardT = 0;
@@ -263,7 +264,7 @@ export function createBoss(o) {
           sound.play('boss_slam', b.claw.x, o.floor);
           if (cam && cam.addTrauma) cam.addTrauma(0.45);
           spark(b.claw.x, o.floor - 2, 10, EM.sparks, CYAN_LIGHT);
-          const under = Math.abs(A.x - b.claw.x) < 14 && A.y > o.floor - 30;
+          const under = Math.abs(A.x - b.claw.x) < 13 && A.y > o.floor - 10;
           if (under && act.guard && act.out === 0) {
             const parry = act.guardT <= G.PARRY;
             blocked(parry); act.glint = 10; f.reflects += parry ? 1 : 0;
@@ -279,7 +280,9 @@ export function createBoss(o) {
         }
         break;
       }
-      case 'stuck':   // the claw stuck a moment, then it pulls it out
+      case 'stuck':   // missed: the claw is stuck in the floor and the body sags after it (jump the current, then punch)
+        toward(b.claw.x - b.dir * 26, b.t < T.STUCK - 30 && b.t > 20 ? LOW : b.t <= 20 ? b.y : HOME, b.t < T.STUCK - 30 ? 110 : 60, dt);
+        b.dir = A.x < b.x ? -1 : 1;
         if (b.t >= T.STUCK) { b.state = 'move'; b.t = 0; b.cd = T.COOL; }
         break;
       case 'sag': {   // guarded at the right moment: the claw is wedged and the body sags to the floor: punch the core
@@ -291,7 +294,7 @@ export function createBoss(o) {
     }
     // the punch on the core: the fist's box in its out ticks, once per punch, only while it sags low
     const p = ATTACK - act.attack;
-    if (act.attack > 0 && p >= 3 && p < 9 && !b.struck && b.stage === 2 && b.state === 'sag') {
+    if (act.attack > 0 && p >= 3 && p < 9 && !b.struck && b.stage === 2 && (b.state === 'sag' || b.state === 'stuck') && b.y > HOME + 20) {
       const fx = A.x + A.facing * 12, fy = A.y - 15;
       if (Math.abs(fx - b.x) < BW && Math.abs(fy - b.y) < BH + 6) { b.struck = true; coreHit(A.facing); }
     }
@@ -335,7 +338,7 @@ export function createBoss(o) {
     b.fronts = b.fronts.filter((c) => {
       c.t++; c.d += V.CURRENT * dt;
       if (c.t % 12 === 0) sound.play('boss_zap', c.x0, o.floor, 0.5);
-      for (const s of [-1, 1]) if (A.grounded && Math.abs(A.x - (c.x0 + s * c.d)) < 5) hurt(s);
+      for (const s of [-1, 1]) if (A.grounded && A.y >= o.floor - 1 && Math.abs(A.x - (c.x0 + s * c.d)) < 5) hurt(s);   // only feet on the wet floor: a jump, the plinth, anything stood on is safe
       return c.t < 90;
     });
   };
@@ -422,3 +425,7 @@ export function createBoss(o) {
 
 /** forget the boss's progress (a new run from the title) */
 export function resetBossRun() { reached = 0; woken = false; }
+/** how far the machine was beaten (a save) @returns {number} */
+export function bossRun() { return reached; }
+/** back to a saved run: the machine has woken (no first line again) and waits at that stage @param {number} n */
+export function setBossRun(n) { reached = Math.max(0, Math.min(4, n | 0)); woken = reached > 0; }

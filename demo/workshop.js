@@ -296,9 +296,11 @@ const WALK = { RUN_MAX: 64 };
  *  as [from, to) tick spans with the tube on; from RISE the glow climbs to full by BOOT. The tube's brightness is
  *  the robot's strength all game long (the guard spends it), so it is shown before anything else. */
 const BOOT = 150, BLINKS = [[24, 27], [38, 40], [52, 58], [66, 70]], RISE = 80;
-/** after the tube: the answering machine plays the owner's one message (its blinking light stops), and the robot
- *  stands still until the line is out (ticks) */
-const TALK = 120;
+/** after the tube: a beat of stillness before the robot can move (ticks). The owner's message is heard in the
+ *  flashback just before, so it is not played again here */
+const TALK = 30;
+/** after the flashback: ticks of dark, with the one line that says time has passed, before the tube's first blink */
+const DARK = 250;
 let booted = false;
 const STILL = { down: () => false, pressed: () => false, buffered: () => false, consume: () => {}, axisX: () => 0, axisY: () => 0, actions: [] };
 /** the lamp's light and where its dust hangs: under the shade, down to the bench */
@@ -331,7 +333,7 @@ export function workshopScene(next) {
       sim.pilot = createPilot(sim.ctl, [{ to: DOOR_X + 8 }]);
       if (back) { sim.ctl.facing = -1; sim.ctl.anim.facing = -1; }
       HERO.reset(sim.ctl.anim.x, sim.ctl.anim.y, back ? -1 : 1);
-      sim.boot = back || demo || (booted && !data?.fresh) ? BOOT + TALK : 0;   // the start-up plays on the first entry, and on every 시작 from the title
+      sim.boot = back || demo || data?.resume || (booted && !data?.fresh) ? BOOT + TALK : data?.fresh ? -DARK : 0;   // after the flashback: a while in the dark first   // the start-up plays on the first entry, and on every 시작 from the title
       sim.heard = sim.boot > 0;   // the message has been played: the machine's light is out
       sim.note = createNote('마지막 작업.\n미완료.', LAMP.x - 50, LAMP.bench - 8, 34);   // the owner's work sheet on the bench, left of the lamp (never over its light)
       booted = true;
@@ -360,9 +362,10 @@ export function workshopScene(next) {
       sim.ctl.update(dt, sim.dash.update(booting ? STILL : demo ? sim.pilot.input : input, sim.ctl.anim));
       if (booting) {   // dark, a few starter blinks, then the glow climbs
         const t = sim.boot++;
+        if (t === -DARK + 20) say('그 뒤로, 불은 다시 켜지지 않았다.', { hold: 2.2 });   // the time jump, in the dark
         if (t === 0) sound.play('tube_boot');
         HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
-        if (t === BOOT - 10) { say('이 불빛만은 꺼지지 않게 해 줘.', { sfx: 'tape', hold: 3.4 }); sim.heard = true; }
+        if (t === BOOT - 10) sim.heard = true;   // the owner's line was heard in the flashback: not again here
         if (t === RISE) sim.ps.burst(sim.em.sparks, Math.round(sim.ctl.anim.x + 6), Math.round(sim.ctl.anim.y - 14), 6);
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
@@ -403,19 +406,20 @@ export function workshopScene(next) {
 // ---- the flashback: the night before the blackout (docs/기획서.md "회상 장면과 첫 보스") ----------------------------
 // Played after 시작 on the title, every time (hold Enter, Space or Esc to skip). The same room, warmer and paler, with
 // the owner in it. No speech bubbles, no acting: five hard cuts, the story told by where the light is.
-//   bench   the owner at the bench, working on a tube in the lamp's light; the robot beside them, its hand empty
-//   door    the owner in the open door; out there the city's signs go out one by one; a drone, the speaker
-//   give    back at the bench: the owner hands the robot the finished tube, and it lights for the first time
+//   door    the night it began: the owner and the robot (its hand empty) at the open door; out there the city's
+//           signs go out one by one, a drone goes by, the speaker says why
+//   bench   the owner hurries a tube to finish at the bench, the robot beside them
+//   give    the bench: the owner hands the robot the finished tube, and it lights for the first time
 //   record  the owner at the answering machine, recording the one line; the robot watches, its tube lit
 //   leave   the owner in the door with a plug and a tag, looks back, goes out into the rain; the door shuts; the
 //           robot's tube goes down to save itself: then the game's own start (the tube booting) follows
-const CUTS = /** @type {[string, number][]} */ ([['bench', 420], ['door', 620], ['give', 420], ['record', 400], ['leave', 470]]);
+const CUTS = /** @type {[string, number][]} */ ([['door', 660], ['bench', 380], ['give', 420], ['record', 400], ['leave', 470]]);
 /** black between cuts (ticks), and how long a skip must be held */
 const CUT_GAP = 16, SKIP_HOLD = 45;
 /** the open door's view (scene px): the doorway roomStage paints */
 const DOORWAY = { x: X(0.86), w: X(0.93) - X(0.86), y: Math.round(0.42 * H) };
 /** the signs out there: x, y, w, h inside the doorway, their colour, and the tick of the door cut each dies on */
-const SIGNS = /** @type {any[][]} */ ([[6, 20, 4, 13, NEON.pink, 140], [15, 44, 11, 4, NEON.cyan, 205], [30, 12, 4, 11, NEON.amber, 265], [36, 52, 7, 6, NEON.violet, 320]]);
+const SIGNS = /** @type {any[][]} */ ([[6, 20, 4, 13, NEON.pink, 190], [15, 44, 11, 4, NEON.cyan, 255], [30, 12, 4, 11, NEON.amber, 315], [36, 52, 7, 6, NEON.violet, 370]]);
 const S_VIEW = { z: Z.HERO + 0.02, occ: 0, emis: 0, emisGI: 0, outline: null, shade: 'flat' };
 const S_SIGN = { z: Z.HERO + 0.019, occ: 0, emis: 116, emisGI: 0, outline: null, shade: 'flat' };
 const S_LED = { z: Z.FRONT, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' };
@@ -477,13 +481,13 @@ export function flashbackScene(next) {
       let ovx = 0;
       switch (id) {
         case 'bench':
-          if (t === 30) say('정전 전날 밤', { hold: 2.6 });
-          if (t > 40 && t % 52 === 0) { const [hx, hy] = OWNER.hand(); sim.ps.burst(sim.em.sparks, hx, hy - 3, 4); sim.flash = 5; sound.play('solder', hx, hy); }
+          if (t > 30 && t % 40 === 0) { const [hx, hy] = OWNER.hand(); sim.ps.burst(sim.em.sparks, hx, hy - 3, 4); sim.flash = 5; sound.play('solder', hx, hy); }
           break;
         case 'door':
+          if (t === 40) say('정전이 시작된 밤', { hold: 2.4 });
           for (const sg of SIGNS) if (t === sg[5]) sound.play('neon_die', DOORWAY.x + sg[0], DOORWAY.y + sg[1]);
-          if (t === 330) sim.lamps[2].douse();
-          if (t === 372) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.4 });
+          if (t === 375) sim.lamps[2].douse();
+          if (t === 420) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.2 });
           break;
         case 'give':
           if (t === 70) OWNER.set({ pose: 'give' });
@@ -535,8 +539,8 @@ export function flashbackScene(next) {
         Bt.rect(x + sg[0], y + sg[1], Math.min(sg[2], w - sg[0]), sg[3], sg[4][2]);
         Bt.rect(x + sg[0], FL - 5 + (sg[0] % 3), Math.min(sg[2], w - sg[0]), 2, sg[4][1]);   // its streak on the wet street
       }
-      if (CUTS[sim.cut][0] === 'door' && t >= 350 && t < 450) {   // a drone crosses, its pink lens, its beam sweeping
-        const dxp = x + w - Math.round((t - 350) * 0.6);
+      if (CUTS[sim.cut][0] === 'door' && t >= 395 && t < 495) {   // a drone crosses, its pink lens, its beam sweeping
+        const dxp = x + w - Math.round((t - 395) * 0.6);
         if (dxp > x && dxp < x + w) { Bt.rect(dxp - 2, y + 30, 5, 2, 0x22222d); Bt.rect(dxp, y + 32, 1, 1, NEON.pink[3]); for (let i = 2; i < 40; i += 2) Bt.rect(dxp + (i >> 3), y + 32 + i, 1, 1, NEON.pink[2]); }
       }
     };

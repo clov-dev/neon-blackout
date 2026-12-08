@@ -25,6 +25,7 @@ import { sound } from './sound.js';
 import { drawUi as drawSubtitle, createNote } from './speech.js';
 import { createDash } from './dash.js';
 import { createBoss, resetBossRun } from './boss.js';
+import { clearSave } from './save.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const plan = /** @type {any} */ (wplan);
@@ -326,7 +327,7 @@ export function powerScene(back) {
     // claw as it lands, punch the sagged core, jump the current, then the socket): proof the fight can be won
     const BOT = !!app.param('autofight', false), VI = createVirtualInput(['left', 'right', 'up', 'down', 'jump', 'attack', 'dash']);
     let botT = 0;
-    const PASSIVE = String(app.param('autofight', '')) === 'idle', TURTLE = String(app.param('autofight', '')) === 'turtle';
+    const PASSIVE = String(app.param('autofight', '')) === 'idle', TURTLE = String(app.param('autofight', '')) === 'turtle', DODGE = String(app.param('autofight', '')) === 'dodge';
     const bot = () => {
       botT++;
       VI.releaseAll();
@@ -342,10 +343,11 @@ export function powerScene(back) {
       else if (b.stage === 2) {
         const near = b.fronts.some((/** @type {any} */ c) => [-1, 1].some((sd) => { const fx = c.x0 + sd * c.d, dist = (A.x - fx) * sd; return dist > 0 && dist < 26; }));
         if (near && A.grounded) VI.hold('jump');
-        else if (b.state === 'sag') {
+        else if (DODGE && b.state === 'raise' && b.t > 22) VI.hold(A.x > b.x ? 'right' : 'left');   // step out from under it
+        else if (b.state === 'sag' || (b.state === 'stuck' && b.t > 40)) {
           const want = b.x > A.x ? 1 : -1;
           if (Math.abs(b.x - A.x) > 20) toward(b.x - want * 14); else if (A.facing !== want) VI.hold(want > 0 ? 'right' : 'left'); else if (botT % 2) VI.hold('attack');
-        } else if (b.state === 'drop') VI.hold('down');
+        } else if (b.state === 'drop' && !DODGE) VI.hold('down');
       } else {
         const inc = f.bolts.filter((/** @type {any} */ q) => !q.back);
         if (inc.length) {
@@ -372,7 +374,7 @@ export function powerScene(back) {
         sim.plugged++;
         HERO.act.notube = true; HERO.act.guard = false; HERO.act.energy = 1;
         if (sim.plugged > 70 && HERO.act.sit < 7 && sim.plugged % 4 === 0) HERO.act.sit++;   // it sits down by the tag
-        if (sim.plugged === 420) { resetBossRun(); app.switchTo('menu', { ending: true }); }
+        if (sim.plugged === 420) { resetBossRun(); clearSave(); app.switchTo('menu', { ending: true }); }
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.tag.update(sim.ctl.anim.x);

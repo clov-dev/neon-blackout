@@ -42,7 +42,8 @@ import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { createMenu } from './menu.js';
-import { resetBossRun } from './boss.js';
+import { resetBossRun, bossRun, setBossRun } from './boss.js';
+import { loadSave, writeSave, clearSave } from './save.js';
 import { sound } from './sound.js';
 import { drawUi as drawSubtitle, createCaption, setClock } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -69,7 +70,11 @@ const NEON_LIGHTS = Object.values(NEON).map((r) => hexToLinear(r[2]));
 const LIT = mixRamps([CONC, METAL], NEON_LIGHTS, { fill: 0.1 });
 const LIT_HERO = mixRamps([CLOAK, SHELL, LEGS, CONC, PLY, RUST], [hexToLinear(TUBE[1]), ...NEON_LIGHTS], { fill: 0.1 });
 const RAIN = rampFrom([0x2a3048, 0x4a5878, 0x8090b8], 3);
-registerPalette('plan', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, RAIN] }));
+/** the title's and the broadcast's glow over the night sky: the tones its bloom passes through (without them the halo
+ *  snaps to one hard block round each letter) */
+const mixC = (/** @type {number} */ a, /** @type {number} */ b, /** @type {number} */ k) => { const c = (/** @type {number} */ sh) => Math.round(((a >> sh) & 255) * (1 - k) + ((b >> sh) & 255) * k); return (c(16) << 16) | (c(8) << 8) | c(0); };
+const SKY_GLOW = [NEON.pink[2], NEON.cyan[2], 0xe8e2d4].map((g) => rampFrom([0x18142e, mixC(0x18142e, g, 0.1), mixC(0x18142e, g, 0.2), mixC(0x18142e, g, 0.32)], 4));
+registerPalette('plan', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, ...LIT, ...LIT_HERO, RAIN, ...SKY_GLOW] }));
 
 // The plan's key, fill and sky, one haze step per plane. areas: where life.areas writes the lamps' spill.
 // env.rim: a cold back light on silhouette edges against the smog (?rim=edge default, plane, off). It runs as its
@@ -79,7 +84,7 @@ const RIM = /** @type {Record<string, any>} */ ({
   plane: { color: 0x7c6cff, gain: 1.4, plane: true, width: 2, minThick: 10 },
 });
 const RIM_ON = RIM[new URLSearchParams(location.search).get('rim') ?? 'edge'];
-const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'plan', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02 }, ...(RIM_ON ? { rim: RIM_ON } : {}) }));
+const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'plan', areas: [], bloom: { halo: 0, quant: 0 }, lights: { dither: 0.02 }, ...(RIM_ON ? { rim: RIM_ON } : {}) }));
 
 /** the plan's lamps as the checks read them (a light takes LINEAR rgb); soft at .3 on a pane or an opening on a wall */
 const LIGHTS = B.lamps.map((l, i) => {
@@ -215,7 +220,7 @@ function level(app, data) {
   const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), homeStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
     signStage(S, B, plan, B.seed), signMountStage(S, B, plan, B.seed), pillarStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
   // the main menu is this street with nobody on it, the camera on the workshop's door (menu.js)
-  const menu = data?.menu ? createMenu(app, W, H, { ending: !!data.ending }) : null;
+  const menu = data?.menu ? createMenu(app, W, H, { ending: !!data.ending, saved: !!loadSave() }) : null;
   const sim = createSim(app, menu ? { from: 'workshop', menu: true } : data);
   const GROUND_TOP = Math.round(plan.light.mirrors[0].line * GRID.pxH);
   lifeStats = () => sim.life.stats;
@@ -230,7 +235,12 @@ function level(app, data) {
     update(/** @type {number} */ dt) {
       if (!menu) { sim.step(dt, app.input); return; }
       sim.step(dt, IDLE);                                      // the street lives on; nobody walks it
-      if (menu.update(app.input) === 'start') { resetBossRun(); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
+      const go = menu.update(app.input);
+      if (go === 'start') { clearSave(); resetBossRun(); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
+      else if (go === 'continue') {                            // the saved place, as it was entered
+        const sv = loadSave();
+        if (sv) { setBossRun(sv.boss); app.switchTo(sv.scene, sv.data); } else { resetBossRun(); app.switchTo('flashback'); }
+      }
     },
     time(/** @type {number} */ t) {                             // a still or a clip: the state at scene time t, replayed
       sim.reset();
@@ -278,11 +288,16 @@ const KEYS = {
 
 /**
  * A place in play, with the pause card: Esc (or P) holds the place and opens 계속 · 설정 · 메인 메뉴 (menu.js). While
- * it is open the place does not tick; it is still drawn, dimmed behind the card.
- * @param {(app: any, data?: any) => any} make
+ * it is open the place does not tick; it is still drawn, dimmed behind the card. Entering a place saves the game
+ * (save.js); the card's 저장하기 saves it again now. A save keeps how the place was entered (its data: the door), so
+ * 이어하기 walks in the same way; `resume` marks a re-entry (the workshop's start-up does not play again).
+ * @param {string} name @param {(app: any, data?: any) => any} make
  */
-const withPause = (make) => (/** @type {any} */ a, /** @type {any} */ data) => {
+const withPause = (/** @type {string} */ name, make) => (/** @type {any} */ a, /** @type {any} */ data) => {
   const sc = make(a, data), card = createMenu(a, W, H, { pause: true });
+  const { fresh, ...rest } = data ?? {}, keep = { ...rest, resume: true };
+  const save = () => (a.param('demo', false) || a.param('autofight', false) ? false : writeSave(name, keep, bossRun()));
+  save();
   let open = false;
   return Object.assign(Object.defineProperties({}, Object.getOwnPropertyDescriptors(sc)), {
     camera: sc.camera,
@@ -293,6 +308,7 @@ const withPause = (make) => (/** @type {any} */ a, /** @type {any} */ data) => {
       }
       const r = card.update(a.input);
       if (r === 'resume') open = false;
+      else if (r === 'save') card.notice(save() ? '저장됨' : '저장 안 됨');
       else if (r === 'title') { open = false; a.switchTo('menu'); }
     },
     drawUi(/** @type {any} */ ui) { sc.drawUi?.(ui); if (open) card.drawUi(ui); },
@@ -300,7 +316,7 @@ const withPause = (make) => (/** @type {any} */ a, /** @type {any} */ data) => {
   });
 };
 
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a, /** @type {any} */ d) => level(a, { menu: true, ending: !!d?.ending }), flashback: flashbackScene('workshop'), workshop: withPause(workshopScene('street')), street: withPause(level), underpass: withPause(underpassScene('street', 'alley')), alley: withPause(alleyScene('underpass', 'passage')), passage: withPause(passageScene('alley', 'power')), power: withPause(powerScene('passage')) }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a, /** @type {any} */ d) => level(a, { menu: true, ending: !!d?.ending }), flashback: flashbackScene('workshop'), workshop: withPause('workshop', workshopScene('street')), street: withPause('street', level), underpass: withPause('underpass', underpassScene('street', 'alley')), alley: withPause('alley', alleyScene('underpass', 'passage')), passage: withPause('passage', passageScene('alley', 'power')), power: withPause('power', powerScene('passage')) }, initial: START,
   // two layouts, both always on (they share no key): see KEYS
   // W and ↑ do not jump (only 'up', for menus)
   input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });

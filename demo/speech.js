@@ -36,8 +36,26 @@ export function typing() { return !!line && (clock() - line.t0) * CPS < [...line
 /** forget the current subtitle (a scene switch) */
 export function hush() { line = null; }
 
-/** the bottom line, typed out, then held, then faded @param {any} ui @param {number} W @param {number} H */
+// ---- the curtain: a black dissolve over everything (the tube went out: down, a beat of black, up on the room again) --
+/** @type {{ t0: number, down: number, hold: number, up: number } | null} */ let curtainS = null;
+/** Start the curtain: `down` s to black, `hold` s black, `up` s back. @param {number} down @param {number} hold @param {number} up */
+export function curtain(down, hold, up) { curtainS = { t0: clock(), down, hold, up }; }
+/** @param {any} ui @param {number} W @param {number} H */
+function drawCurtain(ui, W, H) {
+  if (!curtainS) return;
+  const t = clock() - curtainS.t0, { down, hold, up } = curtainS;
+  if (t > down + hold + up) { curtainS = null; return; }
+  const a = t < down ? t / down : t < down + hold ? 1 : 1 - (t - down - hold) / up;
+  ui.rect(0, 0, W, H, 0x000000, Math.max(0, Math.min(1, a)));
+}
+
+/** the bottom line, typed out, then held, then faded; and the curtain over all of it @param {any} ui @param {number} W @param {number} H */
 export function drawUi(ui, W, H) {
+  drawLine(ui, W, H);
+  drawCurtain(ui, W, H);
+}
+/** @param {any} ui @param {number} W @param {number} H */
+function drawLine(ui, W, H) {
   if (!line) return;
   const t = clock() - line.t0, n = [...line.text].length, typed = Math.min(n, Math.floor(t * CPS)), end = n / CPS + line.hold;
   if (t > end + 0.6) { line = null; return; }

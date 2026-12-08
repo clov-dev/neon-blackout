@@ -2,6 +2,8 @@
 
 <p align="center"><b><a href="https://clov04.itch.io/neon-blackout">▶ Play on itch.io / itch.io에서 바로 플레이</a></b></p>
 
+<p align="center">💻 <b>PC only</b> — desktop browser + keyboard · phones and tablets not supported<br><b>PC 전용</b> — 키보드가 있는 컴퓨터 브라우저 · 휴대폰·태블릿 불가</p>
+
 A pixel-art action platformer about a small maintenance robot and the one light it was told to keep.
 
 ---

@@ -1,0 +1,475 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>NEON BLACKOUT 발표 자료 (원본)</title>
+<!-- 발표 자료 20장의 원본. build.py가 ?s=1..20을 1920×1080으로 찍어 slides/NN.jpg와 PDF를 만든다.
+     게임 화면 규칙 그대로: 꺼진 도시의 먹색, 간판 네 색(분홍·청록·호박·보라)은 좁은 면적에만, 로봇의 초록은 로봇 이야기에만,
+     제목은 픽셀 글꼴(Galmuri), 본문은 Pretendard. 게임 화면은 늘 정수 배율로 픽셀 그대로(image-rendering: pixelated). -->
+<style>
+@font-face{font-family:Galmuri;src:url(fonts/Galmuri11.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Galmuri;src:url(fonts/Galmuri11-Bold.woff2) format("woff2");font-weight:700}
+@font-face{font-family:Galmuri9;src:url(fonts/Galmuri9.woff2) format("woff2")}
+@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Regular.woff2) format("woff2");font-weight:400}
+@font-face{font-family:Pretendard;src:url(fonts/Pretendard-SemiBold.woff2) format("woff2");font-weight:600}
+@font-face{font-family:Pretendard;src:url(fonts/Pretendard-Bold.woff2) format("woff2");font-weight:700}
+:root{--ink:#0b0912;--panel:#15121d;--panel2:#1b1725;--line:rgba(230,224,238,.10);--line2:rgba(230,224,238,.2);--fg:#ece6f2;--soft:#c9c2d4;--dim:#8a8496;--mute:#5d5868;
+  --pink:#ff4fa8;--pink-d:#6a1f45;--cyan:#3fd8e8;--cyan-d:#1d5c66;--amber:#ffb347;--violet:#b46bff;--green:#6dff8a;--green-d:#1e4a2a}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{background:#000}
+body{width:1920px;height:1080px;overflow:hidden;font-family:Pretendard,"Malgun Gothic",sans-serif;color:var(--fg);-webkit-font-smoothing:antialiased}
+.s{display:none;position:relative;width:1920px;height:1080px;overflow:hidden;background:var(--ink);padding:96px 120px 0}
+.s.on{display:block}
+/* 비 내리는 어둠: 아주 옅은 세로 줄 */
+.s::before{content:"";position:absolute;inset:0;background:repeating-linear-gradient(100deg,transparent 0 46px,rgba(80,100,150,.035) 46px 47px);pointer-events:none}
+.px{image-rendering:pixelated;display:block}
+.lab{font-family:Galmuri;font-size:22px;color:var(--cyan);letter-spacing:.06em}
+.lab b{color:var(--pink);font-weight:400}
+h1{font-family:Galmuri;font-weight:700;font-size:52px;line-height:1.35;margin-top:18px;letter-spacing:-.01em}
+h1 em{font-style:normal;color:var(--pink);text-shadow:0 0 18px rgba(255,79,168,.55)}
+h1 i{font-style:normal;color:var(--cyan);text-shadow:0 0 18px rgba(63,216,232,.5)}
+h1 u{text-decoration:none;color:var(--green);text-shadow:0 0 18px rgba(109,255,138,.5)}
+.tag{position:absolute;top:96px;right:120px;font-family:Galmuri;font-size:20px;color:var(--pink);border:2px solid var(--pink-d);padding:8px 16px;background:rgba(255,79,168,.06)}
+.foot{position:absolute;left:120px;right:120px;bottom:44px;display:flex;justify-content:space-between;font-family:Galmuri;font-size:18px;color:var(--mute);letter-spacing:.08em}
+.note{position:absolute;left:120px;right:120px;bottom:104px;text-align:center;font-size:25px;color:var(--soft)}
+.note b{color:var(--fg)}
+.cap{font-family:Galmuri;font-size:17px;color:var(--dim);margin-top:12px}
+.cap b{color:var(--soft);font-weight:400}
+.frame{border:1px solid var(--line2);background:#000}
+.panel{background:var(--panel);border:1px solid var(--line)}
+.p{font-size:25px;line-height:1.6;color:var(--soft)}
+.p b{color:var(--fg);font-weight:600}
+.k{font-family:Galmuri;color:var(--cyan)}
+.g{color:var(--green)}.pk{color:var(--pink)}.cy{color:var(--cyan)}.am{color:var(--amber)}.vi{color:var(--violet)}
+table{border-collapse:collapse;width:100%}
+th{font-family:Galmuri;font-weight:400;font-size:19px;color:var(--cyan);text-align:left;padding:12px 16px;border-bottom:2px solid var(--cyan-d)}
+td{font-size:22px;color:var(--soft);padding:13px 16px;border-bottom:1px solid var(--line);vertical-align:top;line-height:1.45}
+td:first-child{color:var(--fg);font-weight:600}
+.tall td{padding:20px 18px;font-size:24px}.tall th{padding:14px 18px}
+td .n{font-family:Galmuri;color:var(--mute);margin-right:12px;font-weight:400}
+.row{display:flex;gap:28px}
+.step{flex:1;background:var(--panel);border:1px solid var(--line);border-top:3px solid var(--cyan-d);padding:22px 22px 24px}
+.step .no{font-family:Galmuri;font-size:18px;color:var(--cyan)}
+.step h3{font-family:Galmuri;font-weight:700;font-size:27px;margin:10px 0 12px}
+.step p{font-size:20px;line-height:1.55;color:var(--soft)}
+.step.hot{border-top-color:var(--pink)}
+.step.hot .no{color:var(--pink)}
+.step.lit{border-top-color:var(--green)}
+.step.lit .no{color:var(--green)}
+.big{font-family:Galmuri;font-weight:700;font-size:68px;line-height:1}
+.unit{font-family:Galmuri;font-size:20px;color:var(--soft);margin-top:14px}
+.sub{font-size:18px;color:var(--dim);margin-top:6px}
+.tube{display:inline-block;width:14px;height:44px;background:var(--green);box-shadow:0 0 14px var(--green),inset 0 0 0 3px #b8ffc6;vertical-align:middle}
+.quote{background:var(--panel);border:1px solid var(--line);border-left:4px solid var(--pink);padding:40px 34px;min-height:220px}
+.quote q{display:block;font-family:Galmuri;font-size:28px;line-height:1.4;color:var(--fg);quotes:"“" "”"}
+.quote p{font-size:22px;color:var(--dim);margin-top:20px;line-height:1.55}
+.quote p b{color:var(--green);font-weight:600}
+</style>
+</head>
+<body>
+
+<!-- 1 표지 -->
+<section class="s" id="s1" style="padding:0">
+  <img class="px" src="img/street.png" style="position:absolute;inset:0;width:1920px;height:1080px;opacity:.75">
+  <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,9,18,.96) 0,rgba(11,9,18,.85) 42%,rgba(11,9,18,.15) 75%,rgba(11,9,18,0) 100%)"></div>
+  <div style="position:absolute;left:120px;top:150px">
+    <div class="lab">개인 프로젝트 · 2D 픽셀 액션 플랫포머 · WebGL2</div>
+    <div style="font-family:Galmuri;font-weight:700;font-size:120px;line-height:1.08;margin-top:34px">
+      <span class="cy" style="text-shadow:0 0 28px rgba(63,216,232,.7)">NEON</span><br>
+      <span class="pk" style="text-shadow:0 0 28px rgba(255,79,168,.7)">BLACKOUT</span>
+    </div>
+    <div style="font-family:Galmuri;font-size:40px;margin-top:44px;line-height:1.5">꺼져 가는 도시에서<br>작은 정비 로봇이 <u style="text-decoration:none" class="g">불빛 하나</u>를 지킨다</div>
+    <div style="font-size:24px;color:var(--soft);margin-top:40px;line-height:1.7">2026.12.07 – 12.08 · 1인 개발 · 브라우저(Windows Chrome·Edge) · 한국어 / English</div>
+  </div>
+  <div style="position:absolute;left:120px;bottom:80px;display:flex;align-items:center;gap:18px;font-family:Galmuri;font-size:22px">
+    <span class="tube"></span><span>바로 플레이 · clov04.itch.io/neon-blackout</span>
+  </div>
+</section>
+
+<!-- 2 숫자 -->
+<section class="s" id="s2">
+  <div class="lab">01 · 한눈에</div>
+  <h1>숫자로 본 <em>NEON BLACKOUT</em></h1>
+  <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:30px;margin-top:84px">
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">2일</div><div class="unit" style="font-size:24px;margin-top:22px">개발 기간</div><div class="sub" style="font-size:20px;margin-top:10px">12.07 – 12.08 · 커밋 27개</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">6곳</div><div class="unit" style="font-size:24px;margin-top:22px">장소 + 회상 · 보스</div><div class="sub" style="font-size:20px;margin-top:10px">작업실에서 배전실까지 한 줄</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">0장</div><div class="unit" style="font-size:24px;margin-top:22px">스프라이트 · 그림 파일</div><div class="sub" style="font-size:20px;margin-top:10px">모든 그림을 코드로 그림</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">5,500줄</div><div class="unit" style="font-size:24px;margin-top:22px">게임 코드</div><div class="sub" style="font-size:20px;margin-top:10px">엔진 제외 · JavaScript</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap"><span class="dim" style="color:var(--dim)">80</span>→<span class="g">11</span>초</div><div class="unit" style="font-size:24px;margin-top:22px">첫 화면까지</div><div class="sub" style="font-size:20px;margin-top:10px">셰이더 컴파일 문제 해결</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">60fps</div><div class="unit" style="font-size:24px;margin-top:22px">RTX 3060 Ti</div><div class="sub" style="font-size:20px;margin-top:10px">프레임당 GPU 제출 약 0.5ms</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">34개</div><div class="unit" style="font-size:24px;margin-top:22px">효과음 + 음악 2곡</div><div class="sub" style="font-size:20px;margin-top:10px">녹음 없이 코드로 합성</div></div>
+    <div class="panel" style="padding:44px 36px 42px"><div class="big" style="font-size:72px;white-space:nowrap">2개</div><div class="unit" style="font-size:24px;margin-top:22px">언어</div><div class="sub" style="font-size:20px;margin-top:10px">한국어 · English, 한글 글꼴도 코드</div></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>2</span></div>
+</section>
+
+<!-- 3 만든 과정 -->
+<section class="s" id="s3">
+  <div class="lab">02 · 만든 과정</div>
+  <h1>네온 거리 한 장면에서 <em>배전실 보스</em>까지</h1>
+  <div class="row" style="margin-top:56px"><img class="px frame" src="img/street.png" style="flex:1;width:0;aspect-ratio:16/9;object-fit:cover"><img class="px frame" src="img/power.png" style="flex:1;width:0;aspect-ratio:16/9;object-fit:cover"><img class="px frame" src="img/drone.png" style="flex:1;width:0;aspect-ratio:16/9;object-fit:cover"><img class="px frame" src="img/fb_d.png" style="flex:1;width:0;aspect-ratio:16/9;object-fit:cover"><img class="px frame" src="img/menu_en.png" style="flex:1;width:0;aspect-ratio:16/9;object-fit:cover"></div>
+  <div style="height:4px;background:linear-gradient(90deg,var(--cyan-d),var(--pink));margin:26px 0 26px"></div>
+  <div class="row">
+    <div class="step"><div class="no">12/07 오전</div><h3>아트 방향</h3><p>정전된 네온 거리 3화면<br>비 · 젖은 바닥 반사 · 간판 조명<br>Grok의 장면 제안 5가지 반영</p></div>
+    <div class="step"><div class="no">12/07</div><h3>엔진 · 장소</h3><p>Windows GPU 셰이더 문제 해결<br>작업실 → 배전실 6곳<br>한 줄로 양방향 이동</p></div>
+    <div class="step"><div class="no">12/07 밤</div><h3>전투 · 소리</h3><p>막기 · 되받아치기 · 주먹<br>경비 드론, 효과음 합성<br>자막 · 메뉴 · 저장</p></div>
+    <div class="step hot"><div class="no">12/08</div><h3>이야기 · 보스</h3><p>회상 장면 5컷<br>배전 관리기 3단계<br>소켓 꽂기 · 엔딩</p></div>
+    <div class="step lit"><div class="no">12/08</div><h3>다듬기 · 출시</h3><p>플레이 피드백 수정<br>영어판 · 픽셀 로딩 화면<br>itch.io 공개</p></div>
+  </div>
+  <div class="note">Claude Code와 함께 구현하고, <b>단계마다 직접 플레이해 본 뒤</b> 다음 단계로 넘어갔습니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>3</span></div>
+</section>
+
+<!-- 4 플레이 화면 -->
+<section class="s" id="s4">
+  <div class="lab">03 · 플레이 화면</div>
+  <h1>여섯 장소, <i>한 도시</i></h1>
+  <div style="display:grid;grid-template-columns:repeat(3,544px);gap:34px 24px;margin-top:46px">
+    <div><img class="px frame" src="img/workshop.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>1 네온 작업실</b> · 작업등 속 먼지</div></div>
+    <div><img class="px frame" src="img/street.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>2 젖은 상점가</b> · 비와 바닥 반사</div></div>
+    <div><img class="px frame" src="img/underpass.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>3 고가 아래</b> · 구멍으로 쏟아지는 비</div></div>
+    <div><img class="px frame" src="img/alley.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>4 아파트 골목</b> · 깨진 화면의 파란 깜빡임</div></div>
+    <div><img class="px frame" src="img/passage.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>5 지하 통로</b> · 밸브에서 터지는 김</div></div>
+    <div><img class="px frame" src="img/power.png" style="width:544px;height:306px;object-fit:cover"><div class="cap"><b>6 배전실</b> · 전기 스파크, 주인의 소켓</div></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>4</span></div>
+</section>
+
+<!-- 5 컨셉 -->
+<section class="s" id="s5">
+  <div class="lab">04 · 게임 콘셉트</div>
+  <div class="tag">판단 1 · 말풍선 대신 세계에 남은 글</div>
+  <h1>이미 꺼진 도시에서,<br>정비 로봇이 <u>등 하나</u>를 지키며 걷는다</h1>
+  <div style="display:flex;gap:56px;margin-top:56px">
+    <img class="px frame" src="img/fb_e.png" style="width:880px;height:495px">
+    <div style="flex:1">
+      <table class="tall">
+        <tr><td style="width:130px">세계</td><td>전력 관리 기계가 "등록 안 된 광원"을 끊고, 네온이 블록 단위로 꺼져 간다</td></tr>
+        <tr><td>주인공</td><td>망토를 두른 작은 정비 로봇. 주인이 쥐여 준 초록 네온관 하나</td></tr>
+        <tr><td>적</td><td>악당이 아니라 멈추라는 명령을 못 받고 순찰만 반복하는 기계</td></tr>
+        <tr><td>전달</td><td>말풍선 · 체력 막대 · 튜토리얼 없이 <b class="g">자막 한 줄과 벽의 글씨</b></td></tr>
+        <tr><td>끝</td><td>보스를 쓰러뜨리는 게 아니라 소켓에 관을 꽂아 <b class="g">그 불 하나</b>만 지킨다</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="cap" style="margin-top:14px">회상 · 주인의 녹음 "이 불빛만은 꺼지지 않게 해 줘."</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>5</span></div>
+</section>
+
+<!-- 6 핵심 경험 -->
+<section class="s" id="s6" style="padding:0">
+  <img class="px" src="img/laser_back.png" style="position:absolute;inset:0;width:1920px;height:1080px">
+  <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(11,9,18,.92) 0,rgba(11,9,18,.55) 30%,rgba(11,9,18,0) 50%,rgba(11,9,18,0) 75%,rgba(11,9,18,.9) 100%)"></div>
+  <div style="position:absolute;left:120px;top:96px">
+    <div class="lab">핵심 경험</div>
+    <h1>싸움은 잘해서가 아니라,<br><u>들고 있는 불빛</u> 때문에 발견당해서 생긴다</h1>
+  </div>
+  <div style="position:absolute;right:120px;top:110px;text-align:right;font-family:Galmuri;font-size:22px;color:var(--soft);line-height:1.7">레이저가 닿기 직전에 막으면<br><span class="g">관이 레이저를 되받아친다</span></div>
+  <div style="position:absolute;left:0;right:0;bottom:92px;text-align:center;font-size:27px;color:var(--fg)">관의 빛은 <b class="g">목숨이자 방패</b>입니다. 막을수록 빛이 닳고, 손을 떼면 다시 찹니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>6</span></div>
+</section>
+
+<!-- 7 핵심 루프 -->
+<section class="s" id="s7">
+  <div class="lab">05 · 핵심 루프</div>
+  <div class="tag">판단 2 · 막기 하나에 모든 규칙을</div>
+  <h1>방에 들어가서 지나갈 때까지, <i>한 바퀴의 흐름</i></h1>
+  <div class="p" style="margin-top:10px">새 조작을 늘리지 않고, <b>막기 하나</b>에 방패 · 되받아치기 · 빛 관리 · 소켓 꽂기를 모두 얹었습니다.</div>
+  <div class="row" style="margin-top:44px">
+    <div class="step"><div class="no">01</div><h3>걷기</h3><p>어두운 길을 걷는다<br>입구와 출구가 닫힌다</p></div>
+    <div class="step hot"><div class="no">02</div><h3>들킴</h3><p>드론의 분홍 점선이<br>주인공에게 고정된다</p></div>
+    <div class="step lit"><div class="no">03</div><h3>막기</h3><p>↓를 누르면 관을<br>앞으로 들어 방패로</p></div>
+    <div class="step lit"><div class="no">04</div><h3>되받아치기</h3><p>닿기 직전에 막으면<br>레이저가 돌아간다</p></div>
+    <div class="step"><div class="no">05</div><h3>주먹</h3><p>박치기를 튕겨 내고<br>비틀거릴 때 한 대</p></div>
+    <div class="step"><div class="no">06</div><h3>통과</h3><p>드론이 떨어지면<br>문이 다시 열린다</p></div>
+  </div>
+  <div class="row" style="margin-top:28px">
+    <div class="panel" style="flex:1;padding:22px 26px;font-size:21px;color:var(--soft);line-height:1.6"><span class="k">빛 소모</span> · 미리 웅크리거나 오래 막으면 관의 빛이 닳고, 다 닳으면 잠깐 막을 수 없다</div>
+    <div class="panel" style="flex:1;padding:22px 26px;font-size:21px;color:var(--soft);line-height:1.6"><span class="k">꺼짐</span> · 몇 대 맞아 관이 꺼지면 2초 암전 뒤 그 방 입구에서 다시</div>
+  </div>
+  <div class="row" style="margin-top:28px"><div style="flex:1"><img class="px frame" src="img/drone.png" style="width:100%;aspect-ratio:16/9;object-fit:cover"><div class="cap"><b>들킴</b> · 고가 아래, 드론의 조준선</div></div><div style="flex:1"><img class="px frame" src="img/laser_aim.png" style="width:100%;aspect-ratio:16/9;object-fit:cover"><div class="cap"><b>조준</b> · 실선 → 깜빡임 → 발사</div></div><div style="flex:1"><img class="px frame" src="img/laser_back.png" style="width:100%;aspect-ratio:16/9;object-fit:cover"><div class="cap"><b>되받아치기</b> · 초록으로 돌아가는 레이저</div></div></div>
+  
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>7</span></div>
+</section>
+
+<!-- 8 장소 표 -->
+<section class="s" id="s8">
+  <div class="lab">06 · 장소 6곳</div>
+  <h1>장소마다 바꾸는 것은 <i>실루엣 · 네온 색 · 효과 하나</i></h1>
+  <table style="margin-top:36px" class="mid">
+    <tr><th style="width:400px">장소</th><th>그림</th><th style="width:330px">효과 하나</th><th style="width:300px">전투</th></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/workshop.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">1</span>네온 작업실</span></div></td><td>빈 의자, 식은 컵, 반만 만든 간판</td><td>작업등 속 먼지</td><td>없음 · 이야기 시작</td></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/street.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">2</span>젖은 상점가</span></div></td><td>문은 열려 있는데 사람이 없는 거리</td><td>비와 바닥 반사</td><td>없음</td></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/underpass.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">3</span>고가 아래</span></div></td><td>낮은 천장, 기둥, 기둥 사이에 고인 물</td><td>부서진 상판으로 떨어지는 비</td><td class="pk">첫 전투 · 드론</td></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/alley.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">4</span>아파트 골목</span></div></td><td>높은 벽, 빨래, 바깥 계단과 2층 복도</td><td>깨진 화면의 파란 깜빡임</td><td class="pk">위아래가 있는 전투</td></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/passage.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">5</span>지하 통로</span></div></td><td>새는 물, 죽은 비상등, 긴 복도</td><td>밸브에서 터지는 김</td><td class="pk">길고 좁은 전투</td></tr>
+    <tr><td><div style="display:flex;align-items:center;gap:18px"><img class="px frame" src="img/power.png" style="width:128px;height:72px;object-fit:cover"><span><span class="n">6</span>배전실</span></div></td><td>전선이 많은 끝 방, 주인이 남긴 소켓</td><td>전기 스파크</td><td class="vi">보스 · 배전 관리기</td></tr>
+  </table>
+  <div class="note">콘크리트 · 죽은 창문 · 젖은 바닥 · 간판 네 색은 <b>모든 장소가 같이</b> 써서, 여섯 장소가 한 도시로 보이게 했습니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>8</span></div>
+</section>
+
+<!-- 9 이야기 전달 -->
+<section class="s" id="s9">
+  <div class="lab">07 · 말과 안내</div>
+  <h1>설명 창 없이, <i>자막 한 줄과 벽의 글씨</i></h1>
+  <div style="display:flex;gap:52px;margin-top:50px">
+    <div style="flex:1">
+      <table>
+        <tr><th style="width:170px">장소</th><th style="width:170px">누가</th><th>문장</th></tr>
+        <tr><td>작업실</td><td style="font-weight:400">주인 녹음</td><td>"이 불빛만은 꺼지지 않게 해 줘."</td></tr>
+        <tr><td>작업실</td><td style="font-weight:400">작업 표</td><td>"마지막 작업. 미완료."</td></tr>
+        <tr><td>상점가</td><td style="font-weight:400">가게 방송</td><td>"어서 오세요. 오늘도—"</td></tr>
+        <tr><td>고가 아래</td><td style="font-weight:400">보안 스피커</td><td>"이상 광원. 제거."</td></tr>
+        <tr><td>지하 통로</td><td style="font-weight:400">벽 화면</td><td>"근무 종료 신호가 없습니다."</td></tr>
+        <tr><td>배전실</td><td style="font-weight:400">소켓 꼬리표</td><td>"여기라면 꺼지지 않아."</td></tr>
+      </table>
+    </div>
+    <div style="width:560px">
+      <img class="px frame" src="img/chalk.png" style="width:560px;height:498px;object-fit:cover">
+      <div class="cap"><b>벽의 분필</b> · 조작은 걷기 · 점프 · 대시 · 메뉴 / 주먹 · 막기 / ↓ 꽂기</div>
+    </div>
+  </div>
+  <div class="note">사람 목소리는 넣지 않았습니다. 문장은 <b>글자로 읽고</b>, 소리는 기계가 냅니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>9</span></div>
+</section>
+
+<!-- 10 회상 -->
+<section class="s" id="s10">
+  <div class="lab">08 · 회상 장면</div>
+  <div class="tag">판단 3 · 빛이 바뀌는 것으로 이야기하기</div>
+  <h1>왜 관을 들고 가는지, <em>정전이 시작된 밤</em> 39초</h1>
+  <div style="display:grid;grid-template-columns:repeat(3,544px);gap:26px 24px;margin-top:40px">
+    <div><img class="px frame" src="img/fb_a.png" style="width:544px;height:306px"><div class="cap"><b>1</b> 문밖 간판이 하나씩 꺼진다</div></div>
+    <div><img class="px frame" src="img/fb_c.png" style="width:544px;height:306px"><div class="cap"><b>2</b> 주인이 서둘러 관을 납땜한다</div></div>
+    <div><img class="px frame" src="img/fb_d.png" style="width:544px;height:306px"><div class="cap"><b>3</b> 관을 로봇의 손에 · 처음 켜지는 초록</div></div>
+    <div><img class="px frame" src="img/fb_e.png" style="width:544px;height:306px"><div class="cap"><b>4</b> 자동응답기에 남긴 부탁</div></div>
+    <div><img class="px frame" src="img/fb_f.png" style="width:544px;height:306px"><div class="cap"><b>5</b> 주인은 비 속으로, 작업등과 관이 꺼진다</div></div>
+    <div class="panel" style="padding:28px 30px;font-size:21px;line-height:1.65;color:var(--soft)">
+      <span class="k">과거는 색으로</span><br>노출을 올리고 채도를 낮춘 따뜻한 빛, 가장자리 어둡게<br>
+      <span class="k">주인은 실루엣</span><br>얼굴 없이 뒷모습과 손, 관만 1픽셀로<br>
+      <span class="k">다시 볼 때는</span><br>Enter · Space · Esc를 0.75초 길게 눌러 건너뛰기<br>
+      <span class="k">끝 문장</span><br>"오랜 시간이 흘렀다." → 작업실에서 관이 켜진다
+    </div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>10</span></div>
+</section>
+
+<!-- 11 아트 -->
+<section class="s" id="s11">
+  <div class="lab">09 · 아트</div>
+  <div class="tag">판단 4 · 그림은 코드로, 빛은 계산으로</div>
+  <h1>스프라이트 없이, <i>빛은 칠하지 않고 계산한다</i></h1>
+  <div style="display:grid;grid-template-columns:repeat(4,402px);gap:24px;margin-top:56px">
+    <div><img class="px frame" src="img/v_albedo.png" style="width:402px;height:226px"><div class="cap"><b>색</b> · 빛 없는 재료 색</div></div>
+    <div><img class="px frame" src="img/v_normal.png" style="width:402px;height:226px"><div class="cap"><b>면의 방향</b> · 빛이 닿는 쪽</div></div>
+    <div><img class="px frame" src="img/v_light.png" style="width:402px;height:226px"><div class="cap"><b>빛</b> · 간판 · 창 · 관이 실제 광원</div></div>
+    <div><img class="px frame" src="img/v_final.png" style="width:402px;height:226px"><div class="cap"><b>최종</b> · 비 · 반사 · 256색 이내</div></div>
+  </div>
+  <div class="row" style="margin-top:44px">
+    <div class="panel" style="flex:1;padding:24px 26px"><div class="k" style="font-size:20px">층으로 쌓기</div><p class="p" style="font-size:21px;margin-top:8px">하늘 → 스카이라인 → 중경 → 플레이 면 → 전경. 층마다 다른 속도로 움직인다</p></div>
+    <div class="panel" style="flex:1;padding:24px 26px"><div class="k" style="font-size:20px">네온은 진짜 광원</div><p class="p" style="font-size:21px;margin-top:8px">간판마다 빛이 벽과 젖은 바닥에 떨어지고, 깜빡이면 튜브와 빛이 같이 끊긴다</p></div>
+    <div class="panel" style="flex:1;padding:24px 26px"><div class="k" style="font-size:20px">같은 걸 복사하지 않기</div><p class="p" style="font-size:21px;margin-top:8px">빌딩마다 창 크기 · 지붕 · 켜진 창 위치가 시드로 달라진다</p></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>11</span></div>
+</section>
+
+<!-- 12 주인공 -->
+<section class="s" id="s12">
+  <div class="lab">10 · 주인공</div>
+  <h1>멀리서 보이는 모양은 셋, <u>망토 · 가로 눈 · 관</u></h1>
+  <div style="display:flex;gap:56px;margin-top:54px">
+    <div style="width:700px"><img class="px frame" src="img/legs.png" style="width:700px;height:422px;object-fit:cover"><div class="cap"><b>다리 다듬기</b> · 어두운 배경에 묻히던 뒷다리를 한 단계 밝게</div></div>
+    <div style="flex:1">
+      <table>
+        <tr><th style="width:200px">참고</th><th>가져온 것</th><th>가져오지 않은 것</th></tr>
+        <tr><td>할로우 나이트</td><td>줄여도 남는 실루엣(망토)</td><td>뿔과 망토의 모양</td></tr>
+        <tr><td>산나비</td><td>작아도 손에 든 것이 보이게</td><td>갈고리, 연속 공격</td></tr>
+        <tr><td>언더테일</td><td>표정은 한 가지 특징만</td><td>큰 얼굴</td></tr>
+      </table>
+      <p class="p" style="margin-top:30px;font-size:22px">몸은 거의 검게 두어 도시에 섞이고, <b class="g">눈과 관만</b> 간판이 쓰지 않는 색. 관은 간판보다 약하게 떨려 전력이 떨어져 간다는 걸 그림으로 보여 줍니다.</p>
+      <p class="p" style="margin-top:16px;font-size:22px">약 24px · 두 마디 다리 · 보폭 12px · 대시 때 망토가 뒤로 날림</p>
+    </div>
+  </div>
+  <div class="row" style="margin-top:44px">
+    <div class="step"><div class="no">실루엣 1</div><h3>삼각형 망토</h3><p>주인 옷이 너무 커서 걸쳐진 것. 대시 때 뒤로 날린다</p></div>
+    <div class="step"><div class="no">실루엣 2</div><h3>가로 눈 하나</h3><p>얼굴 대신 눈 하나. 가끔 깜빡이고, 엔딩에서 처음 감는다</p></div>
+    <div class="step lit"><div class="no">실루엣 3</div><h3>초록 네온관</h3><p>주인이 마지막으로 만든 등. 발밑을 비추고, 방패이자 목숨</p></div>
+    <div class="step"><div class="no">동작</div><h3>약 24px</h3><p>서기 · 걷기 · 점프 · 대시 · 막기 · 주먹 · 피격 · 꺼짐</p></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>12</span></div>
+</section>
+
+<!-- 13 기술 사례 1 -->
+<section class="s" id="s13">
+  <div class="lab">11 · 기술 사례 ①</div>
+  <h1>Windows GPU에서 <em>화면이 검게</em> 나오던 문제</h1>
+  <div style="display:flex;gap:70px;margin-top:80px">
+    <div style="flex:1">
+      <table class="tall">
+        <tr><td style="width:130px" class="k">문제</td><td>Windows(NVIDIA) Chrome 하드웨어 가속에서 합성 셰이더 링크가 실패해 화면이 검게 나옴</td></tr>
+        <tr><td class="k">원인</td><td>테두리 빛(rim light) 코드가 든 셰이더를 ANGLE 변환기가 처리하다 GPU 프로세스 스택이 넘침 (<span style="font-family:Galmuri">0xC00000FD</span>)</td></tr>
+        <tr><td class="k">찾기</td><td>함수를 하나씩 빼 보는 <b>이분 탐색</b>으로 테두리 빛 함수만 빼면 링크된다는 것을 확인</td></tr>
+        <tr><td class="k">수정</td><td>테두리 빛을 <b>별도 패스</b>로 분리해 텍스처에 먼저 그리고, 합성 셰이더는 그 결과만 읽음</td></tr>
+        <tr><td class="k">확인</td><td>소프트웨어 렌더와 눈으로 구분되지 않음 · 진단 페이지(debug.html)로 셰이더별 링크 시간 기록</td></tr>
+      </table>
+    </div>
+    <div style="width:420px;text-align:right;padding-top:30px">
+      <div style="font-family:Galmuri;font-size:22px;color:var(--dim)">일반 Chrome 하드웨어 가속</div>
+      <div style="font-family:Galmuri;font-weight:700;font-size:150px;line-height:1.1;margin-top:20px" class="g">60<span style="font-size:60px">fps</span></div>
+      <div style="font-family:Galmuri;font-size:20px;color:var(--soft);margin-top:20px;white-space:nowrap">RTX 3060 Ti · GPU 제출 약 0.5ms</div>
+    </div>
+  </div>
+  <div style="display:flex;align-items:center;gap:22px;margin-top:46px;font-family:Galmuri;font-size:22px">
+    <div class="panel" style="padding:22px 26px;flex:1"><div class="cy" style="font-size:18px">입력</div><div style="margin-top:8px">색 · 면의 방향 · 깊이 · 빛</div></div>
+    <div class="pk" style="font-size:34px">→</div>
+    <div class="panel" style="padding:22px 26px;flex:1;border-color:var(--green-d)"><div class="g" style="font-size:18px">새 패스 · RIM_PASS</div><div style="margin-top:8px">테두리 빛만 텍스처에</div></div>
+    <div class="pk" style="font-size:34px">→</div>
+    <div class="panel" style="padding:22px 26px;flex:1"><div class="cy" style="font-size:18px">합성 패스</div><div style="margin-top:8px">테두리 빛은 읽기만</div></div>
+    <div class="pk" style="font-size:34px">→</div>
+    <div class="panel" style="padding:22px 26px;flex:1"><div class="cy" style="font-size:18px">화면</div><div style="margin-top:8px">같은 결과, 링크 성공</div></div>
+  </div>
+  <div class="note">교훈 · 엔진을 고르면 먼저 <b>목표 환경(Windows 하드웨어 GPU)</b>에서 돌려 본다</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>13</span></div>
+</section>
+
+<!-- 14 기술 사례 2 -->
+<section class="s" id="s14">
+  <div class="lab">12 · 기술 사례 ②</div>
+  <h1>첫 실행까지 <em>80초</em>, 기다림을 줄이고 채우기</h1>
+  <div style="display:flex;gap:56px;margin-top:64px">
+    <div style="flex:1">
+      <table class="tall">
+        <tr><td style="width:130px" class="k">문제</td><td>처음 켤 때 검은 화면으로 1분 넘게 기다림</td></tr>
+        <tr><td class="k">원인</td><td>GI 셰이더 3개에서 D3D 컴파일러가 4×4 광선 반복문을 펼쳐 무거운 함수를 16번 인라인 · 링크마다 12~15초</td></tr>
+        <tr><td class="k">수정</td><td>반복 상한에 항상 0인 uniform을 더해 컴파일러가 펼치지 못하게 함 · 계산 결과는 같음</td></tr>
+        <tr><td class="k">채우기</td><td>남은 몇 초는 <b>게임 픽셀로 그린 로딩 화면</b>으로: 꺼져 가는 제목 네온, 켜지는 관, 비</td></tr>
+      </table>
+      <div style="display:flex;align-items:flex-end;gap:30px;margin-top:40px;font-family:Galmuri">
+        <div><div style="font-size:20px;color:var(--dim)">링크 한 번</div><div style="font-size:64px;font-weight:700"><span style="color:var(--dim)">15</span>→<span class="g">0.35</span>초</div></div>
+        <div><div style="font-size:20px;color:var(--dim)">첫 화면까지</div><div style="font-size:64px;font-weight:700"><span style="color:var(--dim)">80</span>→<span class="g">11</span>초</div></div>
+      </div>
+    </div>
+    <div style="width:720px"><img class="px frame" src="img/loading.png" style="width:720px;height:405px"><div class="cap"><b>로딩 화면</b> · 첫 버전은 일반 웹 글자라 "게임 같지 않다"는 피드백 → 픽셀로 다시 그림</div></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>14</span></div>
+</section>
+
+<!-- 15 보스 -->
+<section class="s" id="s15">
+  <div class="lab">13 · 첫 보스</div>
+  <div class="tag">판단 5 · 이기는 법은 쓰러뜨리기가 아니라 꽂기</div>
+  <h1>배전 관리기, <i>도시의 불을 끈 바로 그 기계</i></h1>
+  <div style="display:grid;grid-template-columns:repeat(3,544px);gap:24px;margin-top:46px">
+    <div><img class="px frame" src="img/laser_back.png" style="width:544px;height:306px"><div class="cap"><b class="cy">1단계</b> 레이저 3연발 · 박자마다 새로 막아 되받아치기</div></div>
+    <div><img class="px frame" src="img/claw_punch.png" style="width:544px;height:306px"><div class="cap"><b class="cy">2단계</b> 집게 내려찍기 · 막으면 몸통이 내려와 코어에 주먹</div></div>
+    <div><img class="px frame" src="img/dark.png" style="width:544px;height:306px"><div class="cap"><b class="cy">3단계</b> 불을 끈 어둠 · 보이는 건 관과 조준선뿐</div></div>
+  </div>
+  <div class="row" style="margin-top:34px">
+    <div class="panel" style="flex:1;padding:22px 26px;font-size:21px;color:var(--soft);line-height:1.6"><span class="k">새 조작 없음</span> · 지금까지의 막기 · 되받아치기 · 주먹 · 빛 관리만으로 세 단계</div>
+    <div class="panel" style="flex:1;padding:22px 26px;font-size:21px;color:var(--soft);line-height:1.6"><span class="k">자동 조종 시험</span> · 규칙대로 싸우면 엔딩까지, 가만히 · 막기만 하면 진다</div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>15</span></div>
+</section>
+
+<!-- 16 AI -->
+<section class="s" id="s16">
+  <div class="lab">14 · AI 협업</div>
+  <div class="tag">판단 6 · 체감과 범위는 내가 정한다</div>
+  <h1>AI가 잘한 것, <u>내가 해야 했던 것</u></h1>
+  <div style="display:flex;gap:40px;margin-top:56px">
+    <div class="panel" style="flex:1;padding:34px 38px;border-top:3px solid var(--cyan-d)">
+      <div style="font-family:Galmuri;font-size:24px" class="cy">+ AI가 잘한 것</div>
+      <table class="tall" style="margin-top:20px">
+        <tr><td style="width:220px">코드로 그리기</td><td>형태 · 재질 · 조명을 코드로 조합한 장면과 캐릭터</td></tr>
+        <tr><td>엔진 디버깅</td><td>셰이더 이분 탐색, 컴파일러가 반복문을 펼치는 원인</td></tr>
+        <tr><td>반복 작업</td><td>효과음 합성, 캡처 · GIF, itch 빌드와 업로드</td></tr>
+        <tr><td>번역 · 기록</td><td>영어판 대사, 기획서 · README 정리</td></tr>
+      </table>
+    </div>
+    <div class="panel" style="flex:1;padding:34px 38px;border-top:3px solid var(--pink)">
+      <div style="font-family:Galmuri;font-size:24px" class="pk">! AI가 못한 것 → 내가 한 것</div>
+      <table class="tall" style="margin-top:20px">
+        <tr><td style="width:220px">체감</td><td>받침대 위 무적, 소켓 앞에서 헤맴, 너무 큰 빗소리</td></tr>
+        <tr><td>말의 느낌</td><td>"인가 · 비인가"처럼 일상에서 안 쓰는 단어</td></tr>
+        <tr><td>분위기</td><td>로딩 화면이 게임 분위기와 맞는지</td></tr>
+        <tr><td>범위</td><td>게임패드 · 모바일은 넣지 않고, 영어판은 넣기</td></tr>
+      </table>
+    </div>
+  </div>
+  <div class="note">아트 방향은 Grok에게 화면을 보여 주고 받은 제안 중 <b>고를 것만 골랐습니다</b>. 다른 게임의 모양은 가져오지 않았습니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>16</span></div>
+</section>
+
+<!-- 17 피드백 -->
+<section class="s" id="s17">
+  <div class="lab">15 · 플레이 후 수정</div>
+  <h1>직접 플레이해서 나온 말이 <i>수정이 됐다</i></h1>
+  <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:30px;margin-top:80px">
+    <div class="quote"><q>블럭 위에 올라오면 무적이다</q><p>집게 판정이 바닥 높이에서만 → <b>받침대 위를 찍고 거기서 판정</b></p></div>
+    <div class="quote"><q>맨 오른쪽에서 뭘 할지 몰랐다</q><p>꽂기 조작이 안 보임 → <b>소켓 옆 분필 "↓ 꽂기"</b></p></div>
+    <div class="quote"><q>인가 · 비인가는 잘 안 쓰는 말</q><p>→ <b>"등록 안 된 광원. 제거한다." / "등록된 광원."</b></p></div>
+    <div class="quote"><q>빗소리가 너무 커서 10%로 줄였다</q><p>→ <b>비 환경음을 약 30%로</b> 낮춤</p></div>
+    <div class="quote"><q>첫 로딩이 길게 느껴진다</q><p>검은 화면 → <b>네온 제목과 켜지는 관의 로딩 화면</b></p></div>
+    <div class="quote"><q>로딩창에 픽셀 느낌이 없다</q><p>일반 웹 글자 → <b>게임 글꼴 · 비 · 깨진 반사로 다시 그림</b></p></div>
+  </div>
+  <div class="note">같은 날 <b>영어판</b>(설정 → 언어)과 엔딩 뒤 메뉴(메인 메뉴 · 설정)까지 고쳐 다시 올렸습니다.</div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>17</span></div>
+</section>
+
+<!-- 18 엔딩 -->
+<section class="s" id="s18">
+  <div class="lab">16 · 엔딩</div>
+  <h1>도시에서 <u>그 불 하나</u>만은 꺼지지 않는다</h1>
+  <div style="display:grid;grid-template-columns:repeat(3,544px);gap:24px;margin-top:46px">
+    <div><img class="px frame" src="img/socket.png" style="width:544px;height:306px"><div class="cap"><b>꽂기</b> · 꼬리표 "여기라면 꺼지지 않아."</div></div>
+    <div><img class="px frame" src="img/epilogue.png" style="width:544px;height:306px"><div class="cap"><b>에필로그</b> · 드론이 "등록된 광원."이라 하고 지나감</div></div>
+    <div><img class="px frame" src="img/endcard.png" style="width:544px;height:306px"><div class="cap"><b>끝</b> · 꺼지지 않은 제목 · 플레이 시간 · 꺼진 횟수</div></div>
+  </div>
+  <div class="row" style="margin-top:40px">
+    <div class="step"><div class="no">01</div><h3 style="font-size:24px">관을 꽂는다</h3><p>소켓 위 등이 깜빡임을 멈춘다</p></div>
+    <div class="step lit"><div class="no">02</div><h3 style="font-size:24px">눈을 감는다</h3><p>로봇이 꼬리표 옆에 앉아 처음으로</p></div>
+    <div class="step"><div class="no">03</div><h3 style="font-size:24px">초록 창 하나</h3><p>쫓기던 불빛이 "등록된 광원"이 됨</p></div>
+    <div class="step hot"><div class="no">04</div><h3 style="font-size:24px">제목이 켜져 있다</h3><p>메뉴의 BLACKOUT이 더는 꺼지지 않음</p></div>
+  </div>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>18</span></div>
+</section>
+
+<!-- 19 판단 6가지 -->
+<section class="s" id="s19">
+  <div class="lab">17 · 정리</div>
+  <h1>직접 내린 판단 <em>6가지</em></h1>
+  <table class="tall" style="margin-top:60px">
+    <tr><th style="width:420px">판단</th><th style="width:420px">무엇을</th><th>왜</th><th style="width:330px">결과</th></tr>
+    <tr><td><span class="n">1</span>말풍선 대신 세계의 글</td><td>자막 한 줄 · 쪽지 · 벽의 분필</td><td>주인은 이미 없고, 로봇은 몸짓이 안 읽힘</td><td>튜토리얼 · 설명 창 0개</td></tr>
+    <tr><td><span class="n">2</span>막기 하나에 모든 규칙</td><td>방패 · 되받아치기 · 빛 관리 · 꽂기</td><td>조작을 늘리면 관이 무기가 됨</td><td>웅크리기만 해서는 못 이김</td></tr>
+    <tr><td><span class="n">3</span>빛이 바뀌는 것으로 이야기</td><td>회상 5컷, 간판이 꺼지며 방 색이 빠짐</td><td>녹음 한 줄로는 이유가 안 보였음</td><td>39초, 길게 눌러 건너뛰기</td></tr>
+    <tr><td><span class="n">4</span>그림은 코드, 빛은 계산</td><td>스프라이트 없이 형태 · 재질 · 조명</td><td>움직여도 빛 방향이 맞음</td><td>그림 파일 0장</td></tr>
+    <tr><td><span class="n">5</span>승리는 쓰러뜨리기가 아니라 꽂기</td><td>보스는 물러나고, 그 틈에 소켓으로</td><td>적은 악당이 아니라 명령대로 일하는 기계</td><td>불 하나가 깜빡임을 멈춤</td></tr>
+    <tr><td><span class="n">6</span>범위는 내가 정한다</td><td>게임패드 · 모바일 제외, 영어판 추가</td><td>짧은 기간에 키보드 · 브라우저에 집중</td><td>한국어 · English</td></tr>
+  </table>
+  <div class="foot"><span>NEON BLACKOUT_우진</span><span>19</span></div>
+</section>
+
+<!-- 20 마무리 -->
+<section class="s" id="s20" style="padding:0">
+  <img class="px" src="img/alley.png" style="position:absolute;inset:0;width:1920px;height:1080px;opacity:.7">
+  <div style="position:absolute;inset:0;background:linear-gradient(90deg,rgba(11,9,18,.97) 0,rgba(11,9,18,.9) 50%,rgba(11,9,18,.35) 100%)"></div>
+  <div style="position:absolute;left:120px;top:120px">
+    <div class="lab">NEON BLACKOUT</div>
+    <div style="font-family:Galmuri;font-weight:700;font-size:56px;line-height:1.45;margin-top:30px">네온 거리 한 장면에서 시작해,<br>배전실의 <span class="g" style="text-shadow:0 0 20px rgba(109,255,138,.6)">불 하나</span>를 지키기까지</div>
+  </div>
+  <div style="position:absolute;left:120px;top:470px;width:1000px;display:flex;gap:40px">
+    <div style="flex:1"><div class="k" style="font-size:22px">다시 만든다면</div><p class="p" style="font-size:22px;margin-top:10px">엔진을 고르기 전에 목표 환경에서 먼저 돌려 본다 · 이야기가 읽히는지 처음 보는 사람에게 일찍 보여 준다</p></div>
+    <div style="flex:1"><div class="k" style="font-size:22px">한계</div><p class="p" style="font-size:22px;margin-top:10px">초반 시간을 엔진 GPU 문제에 많이 씀 · 회상 장면을 뒤늦게 넣음 · 게임패드 · 모바일 미지원</p></div>
+  </div>
+  <div style="position:absolute;left:120px;bottom:120px;font-family:Galmuri;font-weight:700;font-size:64px">감사합니다</div>
+  <div style="position:absolute;left:120px;bottom:64px;font-family:Galmuri;font-size:20px;color:var(--dim)">플레이 · clov04.itch.io/neon-blackout &nbsp;·&nbsp; GitHub · github.com/clov-dev/neon-blackout</div>
+</section>
+
+<script>
+const n = Math.max(1, Math.min(20, parseInt(new URLSearchParams(location.search).get('s') || '1', 10)));
+document.getElementById('s' + n).classList.add('on');
+</script>
+</body>
+</html>

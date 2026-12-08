@@ -35,7 +35,7 @@ const SIGN_LIGHT = { kind: 'point', x: 0, y: 0, z: 40, color: hexToLinear(PINK[2
 const MAIN = ['시작', '설정'], MAIN_SAVED = ['이어하기', '새로 시작', '설정'];
 /** the pause card in play (Esc): go on, the same settings, or back to the title */
 const PAUSE = ['계속', '저장하기', '설정', '메인 메뉴'];
-const BUSES = [['전체 소리', 'master'], ['효과음', 'sfx'], ['환경음', 'ambience']];
+const BUSES = [['전체 소리', 'master'], ['음악', 'music'], ['효과음', 'sfx'], ['환경음', 'ambience']];
 const TEXT = 0xe8e2d4, DIM = 0x8a8498, INK = 0x08070c;
 /** the start: the sign buzzes (ticks), goes out, a beat of dark, then the workshop */
 const CUT = 34, DARK = 40;
@@ -58,7 +58,7 @@ const LINES = TITLE.map((t) => inkOf(FONT_UI, t));
 
 /**
  * @param {any} app @param {number} W @param {number} H
- * @param {{ pause?: boolean, ending?: boolean, saved?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title
+ * @param {{ pause?: boolean, ending?: boolean, saved?: boolean, run?: { ticks: number, outs: number } | null }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title
  *   sign · ending: after the socket: the sign is lit and steady, no letter failing (it buzzes again from the next start)
  */
 export function createMenu(app, W, H, o = {}) {
@@ -192,6 +192,11 @@ export function createMenu(app, W, H, o = {}) {
       else {
         BUSES.forEach(([s, b], i) => row(s, i, [`< ${Math.round(vol(b) * 100)}% >`]));
         row('돌아가기', BUSES.length);
+      }
+      if (ending && o.run && page === 'main' && !pause) {   // after the epilogue: the end, and how the run went
+        const s = Math.round(o.run.ticks / 60), a = Math.min(1, t / 90);
+        draw(ui, '끝', W / 2, Math.round(H * 0.44), { font: FONT_KO, color: TEXT, outline: INK, align: 'center', alpha: a });
+        draw(ui, `플레이 시간 ${Math.floor(s / 60)}분 ${s % 60}초   꺼진 횟수 ${o.run.outs}번`, W / 2, Math.round(H * 0.44) + 16, { font: FONT_KO, color: DIM, outline: INK, align: 'center', alpha: a });
       }
       if (msgT > 0 && page === 'main') {
         const [, y] = R[R.length - 1];

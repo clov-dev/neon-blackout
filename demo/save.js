@@ -5,19 +5,24 @@
 
 const KEY = 'neon-blackout.save';
 
-/** @typedef {{ scene: string, data: any, boss: number, at: number }} Save */
+/** this run so far: ticks played (pause and menus not counted) and times the tube went out; kept in the save, shown at the end */
+export const run = { ticks: 0, outs: 0 };
+export function resetRun() { run.ticks = 0; run.outs = 0; }
+
+/** @typedef {{ scene: string, data: any, boss: number, at: number, run?: { ticks: number, outs: number } }} Save */
 
 /** @returns {Save | null} */
 export function loadSave() {
   try {
     const s = JSON.parse(localStorage.getItem(KEY) ?? 'null');
-    return s && typeof s.scene === 'string' ? s : null;
+    if (!s || typeof s.scene !== 'string') return null;
+    return s;
   } catch { return null; }
 }
 
 /** @param {string} scene @param {any} data @param {number} boss @returns {boolean} written */
 export function writeSave(scene, data, boss) {
-  try { localStorage.setItem(KEY, JSON.stringify({ scene, data: data ?? {}, boss, at: Date.now() })); return true; } catch { return false; }
+  try { localStorage.setItem(KEY, JSON.stringify({ scene, data: data ?? {}, boss, at: Date.now(), run: { ...run } })); return true; } catch { return false; }
 }
 
 export function clearSave() { try { localStorage.removeItem(KEY); } catch { /* nothing kept */ } }

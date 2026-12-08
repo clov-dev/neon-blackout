@@ -24,6 +24,7 @@ import { SCENE_RAMPS, RUST, PLY, FORE, BAG, line, sag, stroke, stains } from './
 import { createDash } from './dash.js';
 import { sound } from './sound.js';
 import { say, drawUi as drawSubtitle, createNote } from './speech.js';
+import { createChalk, WORKSHOP_ROWS } from './hints.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 import { createOwner, OWNER_RAMPS } from './owner.js';
 import { draw as drawText, FONT_TINY } from './engine/ui/font.js';
@@ -307,6 +308,8 @@ const STILL = { down: () => false, pressed: () => false, buffered: () => false, 
 const LAMP = { x: X(0.405), y: Math.round(0.47 * H), bench: Math.round(0.6 * H) };
 /** walk through here and the street begins */
 const DOOR_X = X(0.875);
+/** the controls on the wall (hints.js) */
+const CHALK = createChalk(WORKSHOP_ROWS, X(0.1), Math.round(0.3 * H));
 
 /** the first standing place at or after column x @param {number} x */
 function standAt(x) {
@@ -387,6 +390,9 @@ export function workshopScene(next) {
       render(/** @type {any} */ r) {
         sim.life.draw(r.batch, 0, r.camera);
         if (!sim.heard && app.sceneTick % 120 < 30) { r.batch.style({ z: Z.FRONT, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' }); r.batch.rect(LED.x, LED.y, 2, 1, NEON.amber[2]); }
+        // the controls, chalked on the wall by the bench: they come up once the robot can move
+        sim.chalkA = Math.min(1, (sim.chalkA ?? 0) + (sim.boot >= BOOT + TALK ? 1 / 60 : 0));
+        CHALK.draw(r.batch, sim.chalkA);
         HERO.draw(r);
         sim.note.draw(r.batch);
         sim.life.draw(r.batch, 1);

@@ -442,10 +442,98 @@ const A = {
   amb_power: { gain: 0.5, make() { reseed(206); return loopOf((b, s) => { transformer(b, s, 0.2); drips(b, s, 0.3, 0.1); return verb(b, 0.2, 1.1); }); } },
 };
 
+// ---- music -------------------------------------------------------------------------------------------------------
+// Two tracks, the only music in the game (everywhere else the city's own sounds are enough):
+//   boss    the power-room machine: 120 bpm in D minor, a pulsing low bass, a heavy kick, a cold arpeggio over a dark
+//           pad. 8 bars, a seamless loop (the bars after the end repeat the head and are cross-faded into it)
+//   ending  the tube in its socket, the city outside, the title lit: 76 bpm in F major, a warm pad, a soft bass and a
+//           music-box line, slow and plain. 8 bars, looped the same way (it plays on under the title)
+const hz = (m) => 440 * Math.pow(2, (m - 69) / 12);
+/** a decaying pluck: sine and its octave, or a triangle */
+function pluck(b, t0, dur, m, amp, type = 'sine', bright = 0.3) {
+  const f = hz(m);
+  osc(b, type, t0, dur, () => f, (u) => amp * Math.min(1, u * dur * 200) * Math.exp(-u * 5));
+  if (bright > 0) osc(b, 'sine', t0, dur * 0.5, () => f * 2, (u) => amp * bright * Math.exp(-u * 8));
+}
+/** a held pad note: three slightly detuned triangles, a slow swell and release */
+function pad(b, t0, dur, m, amp) {
+  const f = hz(m), atk = Math.min(0.6, dur * 0.3), rel = Math.min(0.8, dur * 0.4);
+  for (const d of [-0.004, 0, 0.005]) osc(b, 'tri', t0, dur, () => f * (1 + d), (u, t) => amp / 3 * Math.min(1, t / atk) * Math.min(1, (dur - t) / rel));
+}
+function kick(b, t0, amp) { osc(b, 'sine', t0, 0.32, (u) => 45 + 85 * Math.exp(-u * 9), (u) => amp * Math.exp(-u * 5)); }
+function snare(b, t0, amp) { noise(b, 'bp', t0, 0.18, k_(1900), 0.9, (u) => amp * Math.exp(-u * 7)); osc(b, 'tri', t0, 0.08, k_(190), (u) => amp * 0.4 * (1 - u)); }
+function hat(b, t0, amp) { noise(b, 'hp', t0, 0.04, k_(6500), 0.7, (u) => amp * (1 - u)); }
+/** mix src into dst */
+const mix = (dst, src, g = 1) => { for (let i = 0; i < dst.length; i++) dst[i] += src[i] * g; return dst; };
+
+const BOSS_BPM = 120, BOSS_BAR = 4 * 60 / BOSS_BPM, BOSS_SEC = 8 * BOSS_BAR;
+/** D minor: Dm Dm Bb Bb Gm Gm A A (roots, and the arpeggio's chord tones) */
+const BOSS_CHORDS = [[38, [62, 65, 69, 74]], [38, [62, 65, 69, 72]], [34, [62, 65, 70, 74]], [34, [62, 65, 70, 77]], [31, [62, 67, 70, 74]], [31, [62, 67, 70, 79]], [33, [61, 64, 69, 73]], [33, [61, 64, 69, 76]]];
+function bossMusic() {
+  reseed(301);
+  return loopOf((b, sec) => {
+    const n = b.length, bass = new Float32Array(n), arp = new Float32Array(n), pads = new Float32Array(n), drums = new Float32Array(n);
+    const beat = 60 / BOSS_BPM;
+    for (let bar = 0; bar * BOSS_BAR < sec; bar++) {
+      const [root, tones] = BOSS_CHORDS[bar % 8], t0 = bar * BOSS_BAR;
+      for (let e = 0; e < 8; e++) {   // the bass: eighths, the root and its octave on the offbeats
+        const t = t0 + e * beat / 2, m = e % 2 ? root + 12 : root;
+        osc(bass, 'saw', t, beat * 0.45, () => hz(m), (u) => 0.5 * Math.min(1, u * 60) * Math.exp(-u * 2.2));
+      }
+      for (let s = 0; s < 16; s++) {  // the arpeggio: sixteenths up and down the chord, the first of each beat louder
+        const idx = [0, 1, 2, 3, 2, 1, 2, 3][s % 8], m = tones[idx] + (bar % 4 === 3 && s >= 8 ? 12 : 0);
+        pluck(arp, t0 + s * beat / 4, beat * 0.5, m, s % 4 === 0 ? 0.32 : 0.2, 'tri', 0.15);
+      }
+      if (bar % 2 === 0) { pad(pads, t0, BOSS_BAR * 2, root + 24, 0.3); pad(pads, t0, BOSS_BAR * 2, tones[1] - 12, 0.22); }
+      for (let q = 0; q < 4; q++) {
+        kick(drums, t0 + q * beat, 0.9);
+        if (q % 2) snare(drums, t0 + q * beat, 0.42);
+        hat(drums, t0 + q * beat + beat / 2, 0.16);
+        if (bar % 2 === 1 && q === 3) kick(drums, t0 + q * beat + beat / 2, 0.6);   // a pickup into the next pair
+      }
+    }
+    lowpass(bass, 420); drive(bass, 1.6);
+    lowpass(arp, 2600);
+    lowpass(pads, 1100);
+    mix(b, bass, 0.9); mix(b, verb(arp, 0.35, 1.2), 0.55); mix(b, pads, 0.5); mix(b, lowpass(drums, 5000), 0.8);
+    return verb(b, 0.12, 1.0);
+  }, BOSS_SEC, 1);
+}
+
+const END_BPM = 76, END_BAR = 4 * 60 / END_BPM, END_SEC = 8 * END_BAR;
+/** F major: F Am Bb C F Am Bb C (bass root, pad tones) */
+const END_CHORDS = [[41, [65, 69, 72]], [45, [64, 69, 72]], [46, [65, 70, 74]], [48, [64, 67, 72]], [41, [65, 69, 72]], [45, [64, 69, 76]], [46, [62, 65, 70]], [48, [64, 67, 70]]];
+/** the music box: [beat, note, beats] over the 32 beats */
+const END_TUNE = [[0, 72, 2], [2, 69, 1], [3, 70, 1], [4, 72, 2], [6, 76, 2], [8, 74, 2], [10, 72, 1], [11, 70, 1], [12, 72, 3], [15, 67, 1],
+  [16, 69, 2], [18, 72, 2], [20, 76, 2], [22, 77, 1], [23, 76, 1], [24, 74, 2], [26, 70, 2], [28, 72, 2], [30, 67, 2]];
+function endingMusic() {
+  reseed(302);
+  return loopOf((b, sec) => {
+    const n = b.length, pads = new Float32Array(n), bass = new Float32Array(n), box = new Float32Array(n), beat = 60 / END_BPM;
+    for (let bar = 0; bar * END_BAR < sec; bar++) {
+      const [root, tones] = END_CHORDS[bar % 8], t0 = bar * END_BAR;
+      for (const m of tones) pad(pads, t0, END_BAR + 0.4, m - 12, 0.3);
+      osc(bass, 'sine', t0, END_BAR, () => hz(root), (u, t) => 0.55 * Math.min(1, t / 0.08) * Math.exp(-u * 1.4));
+      osc(bass, 'sine', t0 + beat * 2, END_BAR / 2, () => hz(root + 7), (u, t) => 0.3 * Math.min(1, t / 0.08) * Math.exp(-u * 2));
+    }
+    for (let pass = 0; pass * END_SEC < sec; pass++) for (const [bt, m, len] of END_TUNE) {
+      const t = pass * END_SEC + bt * beat;
+      if (t < sec) pluck(box, t, Math.max(1.2, len * beat * 1.4), m, 0.34, 'sine', 0.35);
+    }
+    lowpass(pads, 900); lowpass(bass, 500); lowpass(box, 3200);
+    mix(b, pads, 0.6); mix(b, bass, 0.7); mix(b, verb(box, 0.45, 1.5, 0.82), 0.7);
+    return verb(b, 0.15, 1.2);
+  }, END_SEC, 1.5);
+}
+const M = {
+  boss: { gain: 0.75, sec: BOSS_SEC, duck: 0.55, make: bossMusic },
+  ending: { gain: 0.5, sec: END_SEC, duck: 0.7, make: endingMusic },
+};
+
 // ---- write ---------------------------------------------------------------------------------------------------------
 mkdirSync(OUT, { recursive: true });
 for (const f of readdirSync(OUT)) if (f.endsWith('.wav')) unlinkSync(join(OUT, f));   // no stale takes
-/** @type {any} */ const manifest = { meta: { note: 'synthesized by tools/make-sfx.mjs; run it again after changing a sound' }, sfx: {}, ambience: {}, sets: { core: [] } };
+/** @type {any} */ const manifest = { meta: { note: 'synthesized by tools/make-sfx.mjs; run it again after changing a sound' }, sfx: {}, ambience: {}, music: {}, sets: { core: [] } };
 for (const [id, d] of Object.entries(S)) {
   const files = d.takes ? Array.from({ length: d.takes }, (_, i) => wav(`${id}_${i + 1}`, d.make(i))) : [wav(id, d.make(), 0.85, !d.loop)];
   const e = { files, gain: d.gain };
@@ -455,6 +543,7 @@ for (const [id, d] of Object.entries(S)) {
   manifest.sfx[id] = e;
 }
 for (const [id, d] of Object.entries(A)) manifest.ambience[id] = { file: wav(id, d.make(), 0.7, false), duration: AMB_SEC, loop: true, loopXfade: 0.05, gain: d.gain };
+for (const [id, d] of Object.entries(M)) manifest.music[id] = { file: wav(`mus_${id}`, d.make(), 0.8, false), duration: d.sec, loop: true, loopXfade: 0.05, gain: d.gain, duckAmbience: d.duck };
 manifest.sets.core = Object.keys(manifest.sfx);
 writeFileSync(join(OUT, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n');
-console.log(`${Object.keys(manifest.sfx).length} effects, ${Object.keys(manifest.ambience).length} ambience beds -> ${OUT}`);
+console.log(`${Object.keys(manifest.sfx).length} effects, ${Object.keys(manifest.ambience).length} ambience beds, ${Object.keys(manifest.music).length} music tracks -> ${OUT}`);

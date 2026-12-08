@@ -42,8 +42,9 @@ import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { createMenu } from './menu.js';
+import { createEpilogue } from './epilogue.js';
 import { resetBossRun, bossRun, setBossRun } from './boss.js';
-import { loadSave, writeSave, clearSave } from './save.js';
+import { loadSave, writeSave, clearSave, run, resetRun } from './save.js';
 import { sound } from './sound.js';
 import { drawUi as drawSubtitle, createCaption, setClock } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -220,8 +221,10 @@ function level(app, data) {
   const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), homeStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
     signStage(S, B, plan, B.seed), signMountStage(S, B, plan, B.seed), pillarStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
   // the main menu is this street with nobody on it, the camera on the workshop's door (menu.js)
-  const menu = data?.menu ? createMenu(app, W, H, { ending: !!data.ending, saved: !!loadSave() }) : null;
-  const sim = createSim(app, menu ? { from: 'workshop', menu: true } : data);
+  const menu = data?.menu ? createMenu(app, W, H, { ending: !!data.ending, saved: !!loadSave(), run: data.ending ? { ...run } : null }) : null;
+  // the epilogue (epilogue.js): the same street from its far end, nobody on it, the one green window and a drone
+  const ep = data?.epilogue ? createEpilogue(W, H) : null;
+  const sim = createSim(app, menu ? { from: 'workshop', menu: true } : ep ? { from: 'underpass', menu: true } : data);
   const GROUND_TOP = Math.round(plan.light.mirrors[0].line * GRID.pxH);
   lifeStats = () => sim.life.stats;
   return {
@@ -233,13 +236,15 @@ function level(app, data) {
       app.setLayers(baked);                                    // the whole result: per-stage bake times in node-run.mjs
     },
     update(/** @type {number} */ dt) {
+      if (ep) { sim.step(dt, IDLE); if (ep.update()) app.switchTo('menu', { ending: true }); return; }
       if (!menu) { sim.step(dt, app.input); return; }
       sim.step(dt, IDLE);                                      // the street lives on; nobody walks it
       const go = menu.update(app.input);
-      if (go === 'start') { clearSave(); resetBossRun(); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
+      if (go === 'start') { clearSave(); resetBossRun(); resetRun(); sound.music(null); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
       else if (go === 'continue') {                            // the saved place, as it was entered
         const sv = loadSave();
-        if (sv) { setBossRun(sv.boss); app.switchTo(sv.scene, sv.data); } else { resetBossRun(); app.switchTo('flashback'); }
+        sound.music(null);
+        if (sv) { setBossRun(sv.boss); run.ticks = sv.run?.ticks ?? 0; run.outs = sv.run?.outs ?? 0; app.switchTo(sv.scene, sv.data); } else { resetBossRun(); app.switchTo('flashback'); }
       }
     },
     time(/** @type {number} */ t) {                             // a still or a clip: the state at scene time t, replayed
@@ -249,6 +254,7 @@ function level(app, data) {
     render(/** @type {any} */ r) {
       sim.life.draw(r.batch, 0, r.camera);                     // kits behind the hero
       if (menu) menu.draw(r.batch, r, Math.round(sim.cam.x), Math.round(sim.cam.y ?? 0), GROUND_TOP);
+      else if (ep) ep.draw(r.batch, r, Math.round(sim.cam.x), Math.round(sim.cam.y ?? 0));
       else { HERO.draw(r); sim.broadcast.draw(r.batch); }
       sim.life.draw(r.batch, 1);                               // kits in front
       for (const l of B.lamps) if (l.layer === B.layerOf[PLAY]) sim.refl.light(l.x, l.y, l.color, l.radius);
@@ -257,7 +263,7 @@ function level(app, data) {
       sim.life.lights(r);                                      // the lamps (the nearest ten lit a frame)
       sim.life.areas(ENV);                                     // their spill on the planes behind
     },
-    drawUi(/** @type {any} */ ui) { if (menu) menu.drawUi(ui); else drawSubtitle(ui, W, H); },
+    drawUi(/** @type {any} */ ui) { if (menu) menu.drawUi(ui); else { drawSubtitle(ui, W, H); ep?.drawUi(ui); } },
     // __px.state() merges inspect(): what node-run.mjs --trace prints and what a test asserts
     inspect() {
       const A = sim.ctl.anim;
@@ -272,7 +278,7 @@ function level(app, data) {
 /** ?scene=street, underpass, alley, passage or power opens that place straight away */
 const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
 /** the game opens on the main menu (menu.js); ?scene=workshop skips it, and so does the autopilot (?demo=1) */
-const START = ['flashback', 'workshop', 'street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : new URLSearchParams(location.search).has('demo') ? 'workshop' : 'menu';
+const START = ['epilogue', 'flashback', 'workshop', 'street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : new URLSearchParams(location.search).has('demo') ? 'workshop' : 'menu';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 /** the keyboard: two layouts that share no key, so both are always on
  *   left hand on WASD:         A D walk · S guard · Space jump · Shift dash · J punch
@@ -298,13 +304,14 @@ const withPause = (/** @type {string} */ name, make) => (/** @type {any} */ a, /
   const { fresh, ...rest } = data ?? {}, keep = { ...rest, resume: true };
   const save = () => (a.param('demo', false) || a.param('autofight', false) ? false : writeSave(name, keep, bossRun()));
   save();
+  if (name !== 'power') sound.music(null);   // the music belongs to the power room and the ending
   let open = false;
   return Object.assign(Object.defineProperties({}, Object.getOwnPropertyDescriptors(sc)), {
     camera: sc.camera,
     update(/** @type {number} */ dt) {
       if (!open) {
         if (a.input.pressed('pause')) { open = true; card.reset(); sound.play('guard'); return; }
-        sc.update(dt); return;
+        run.ticks++; sc.update(dt); return;
       }
       const r = card.update(a.input);
       if (r === 'resume') open = false;
@@ -316,7 +323,7 @@ const withPause = (/** @type {string} */ name, make) => (/** @type {any} */ a, /
   });
 };
 
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a, /** @type {any} */ d) => level(a, { menu: true, ending: !!d?.ending }), flashback: flashbackScene('workshop'), workshop: withPause('workshop', workshopScene('street')), street: withPause('street', level), underpass: withPause('underpass', underpassScene('street', 'alley')), alley: withPause('alley', alleyScene('underpass', 'passage')), passage: withPause('passage', passageScene('alley', 'power')), power: withPause('power', powerScene('passage')) }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a, /** @type {any} */ d) => level(a, { menu: true, ending: !!d?.ending }), epilogue: (/** @type {any} */ a) => level(a, { epilogue: true }), flashback: flashbackScene('workshop'), workshop: withPause('workshop', workshopScene('street')), street: withPause('street', level), underpass: withPause('underpass', underpassScene('street', 'alley')), alley: withPause('alley', alleyScene('underpass', 'passage')), passage: withPause('passage', passageScene('alley', 'power')), power: withPause('power', powerScene('passage')) }, initial: START,
   // two layouts, both always on (they share no key): see KEYS
   // W and ↑ do not jump (only 'up', for menus)
   input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });

@@ -27,6 +27,7 @@ import { createDash } from './dash.js';
 import { sound } from './sound.js';
 import { drawUi as drawSubtitle } from './speech.js';
 import { createCombat } from './combat.js';
+import { createChalk, COMBAT_ROWS } from './hints.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const plan = /** @type {any} */ (uplan);
@@ -266,6 +267,8 @@ const IDLE = createVirtualInput(['left', 'right', 'up', 'down', 'jump']);
 const WALK = { RUN_MAX: 64 };
 /** walk off the left end and the street begins again */
 const EXIT_L = END + 10;
+/** the punch and the guard, chalked on the wall near the way in (hints.js) */
+const CHALK = createChalk(COMBAT_ROWS, X(plan.start[0]) + px(40), Math.round(0.5 * H));
 /** the cold light in the rain column: a tall soft pool under the hole */
 const COLUMN = { x: (GAP.x0 + GAP.x1) >> 1, y: FLOOR - px(40), radius: Math.round(0.26 * H), color: hexToLinear(plan.light.lamps[1].color), intensity: 1.1, kind: 'point', soft: true, aspect: 2.6 };
 
@@ -345,6 +348,7 @@ export function underpassScene(back, next) {
       time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
       render(/** @type {any} */ r) {
         sim.life.draw(r.batch, 0, r.camera);
+        CHALK.draw(r.batch);   // the punch and the guard, chalked before the first drone
         HERO.draw(r);
         sim.fight.draw(r);
         sim.life.draw(r.batch, 1);

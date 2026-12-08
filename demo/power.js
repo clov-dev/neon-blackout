@@ -374,7 +374,9 @@ export function powerScene(back) {
         sim.plugged++;
         HERO.act.notube = true; HERO.act.guard = false; HERO.act.energy = 1;
         if (sim.plugged > 70 && HERO.act.sit < 7 && sim.plugged % 4 === 0) HERO.act.sit++;   // it sits down by the tag
-        if (sim.plugged === 420) { resetBossRun(); clearSave(); app.switchTo('menu', { ending: true }); }
+        if (sim.plugged === 30) sound.music('ending');
+        if (sim.plugged > 150) HERO.act.rest = sim.plugged - 150;   // no tube to spare now: it rests, the eye closes
+        if (sim.plugged === 420) { resetBossRun(); clearSave(); app.switchTo('epilogue'); }   // the city outside (main.js), then the title
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.tag.update(sim.boss.open ? sim.ctl.anim.x : -1e4);

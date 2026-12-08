@@ -71,7 +71,7 @@ export function createRobotHero(o = {}) {
     trail: 0, trailV: 0, lift: 0, liftV: 0, hemT: 0, hemL: 0,
     blinkAt: 0, tubeLv: 100, armY: 0, dash: 0, moving: false,
   };
-  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, sit: 0, hurt: 0, out: 0, inv: 0, notube: false };
+  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, sit: 0, hurt: 0, out: 0, inv: 0, notube: false, rest: 0 };
   const states = { state: 'idle' };
 
   /** the next blink: 2.5 – 5 s from now, seeded by the tick */
@@ -125,7 +125,7 @@ export function createRobotHero(o = {}) {
       st.x = Math.round(x); st.y = Math.round(y); st.f = f < 0 ? -1 : 1; st.dist = 0; st.tick = 0; st.air = false; st.land = 0;
       st.trail = 0; st.trailV = 0; st.lift = 0; st.liftV = 0; st.hemT = 0; st.hemL = 0; st.blinkAt = 150 + Math.floor(hash2(1, 7, seed) * 150);
       st.state = states.state = 'idle';
-      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.sit = 0; act.hurt = 0; act.out = 0; act.inv = 0; act.notube = false;
+      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.sit = 0; act.hurt = 0; act.out = 0; act.inv = 0; act.notube = false; act.rest = 0;
     },
     /**
      * @param {number} dt @param {{ x: number, y: number, vx: number, vy: number, grounded: boolean, facing: number }} a
@@ -250,6 +250,11 @@ export function createRobotHero(o = {}) {
       const blink = st.tick - st.blinkAt;
       S_EYE.emis = act.out > 0 ? Math.max(0, 108 - act.out * 2) : 108; B.style(S_EYE);
       if (act.out > 50 || (act.hurt > 0 && act.hurt & 4)) { /* the eye goes dark */ }
+      else if (act.rest > 0) {   // resting at the end: the eye narrows slowly and closes to a dim line
+        if (act.rest < 60) { rect(hx + 3, top + 3, 4, 1, EYE[2]); rect(hx + 7, top + 3, 1, 1, EYE[1]); }
+        else if (act.rest < 120) rect(hx + 4, top + 3, 3, 1, EYE[1]);
+        else rect(hx + 4, top + 3, 2, 1, EYE[0]);
+      }
       else if (blink < 0 || blink >= 9) { rect(hx + 3, top + 3, 4, 1, EYE[2]); rect(hx + 7, top + 3, 1, 1, EYE[1]); }
       else if (blink >= 6) rect(hx + 4, top + 3, 3, 1, EYE[1]);
       if (act.notube) { /* an empty hand */ }

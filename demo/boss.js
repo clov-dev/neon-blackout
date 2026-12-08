@@ -25,6 +25,7 @@
 import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixelcore.js';
 import { NEON } from './art.js';
 import { SHELL, LEGS, TUBE, ATTACK } from './hero.js';
+import { run } from './save.js';
 import { sound } from './sound.js';
 import { say, curtain } from './speech.js';
 
@@ -151,7 +152,7 @@ export function createBoss(o) {
     f.freeze = 6;
     spark(A.x, A.y - 14, 9, EM.sparks, PINK_LIGHT);
     sound.play('hurt', A.x, A.y);
-    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); curtain(OUT_T / 60, 0.6, 1.0); }   // the tube goes out: black, a beat, the room again
+    if (f.hits >= HERO_HITS) { act.out = 1; run.outs++; sound.play('tube_out', A.x, A.y); curtain(OUT_T / 60, 0.6, 1.0); }   // the tube goes out: black, a beat, the room again
   };
   const breakGuard = () => {
     act.energy = 0; act.broken = G.BROKEN; act.guard = false; act.guardT = 0;
@@ -226,9 +227,9 @@ export function createBoss(o) {
     switch (b.state) {
       case 'sleep':   // folded up under the rail, the core dim; the hero walking past wakes it
         rest(); b.aimX = b.x; b.aimY = o.floor;
-        if (A.x > o.wake && b.resume > 0) { b.state = 'wake'; b.t = T.WAKE - 30; sound.play('drone_alert', b.x, b.y); }
+        if (A.x > o.wake && b.resume > 0) { b.state = 'wake'; b.t = T.WAKE - 30; sound.play('drone_alert', b.x, b.y); sound.music('boss'); }
         else if (A.x > o.wake) {
-          b.state = 'wake'; b.t = 0; sound.play('boss_wake', b.x, b.y);
+          b.state = 'wake'; b.t = 0; sound.play('boss_wake', b.x, b.y); sound.music('boss');
           if (!woken) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.2 });
           woken = true;
           if (cam && cam.addTrauma) cam.addTrauma(0.25);
@@ -247,7 +248,7 @@ export function createBoss(o) {
         toward(b.x, HOME, 30, dt);
         if (b.t >= T.SHIFT) {
           b.stage++; b.hp = CORE_HP; b.t = 0; b.cd = 40; b.fronts = [];
-          if (b.stage >= 4) { b.state = 'break'; reached = 4; sound.stop('boss-rail'); sound.play('boss_cut', b.x, b.y); }
+          if (b.stage >= 4) { b.state = 'break'; reached = 4; sound.stop('boss-rail'); sound.music(null, 2.5); sound.play('boss_cut', b.x, b.y); }
           else { reached = b.stage; b.state = 'move'; if (b.stage === 3) { o.lights(false); sound.play('boss_cut', b.x, b.y); } }
         }
         break;

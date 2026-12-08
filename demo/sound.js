@@ -4,6 +4,7 @@
 //
 //   sound.play('laser_fire', x, y)          a one-shot at scene px (panned and faded from the camera)
 //   sound.ambience('street')                the place's bed of rain, neon, pipes (cross-faded on a switch)
+//   sound.music('boss')                     the music (two tracks: boss, ending), cross-faded; music(null) fades it out
 //   sound.loop('drone0', 'drone_hum', x, y)  a held loop under a key; call it every tick while it should sound:
 //                                            a loop no tick has touched for a moment stops by itself (a scene
 //                                            switch, a drone that fell)
@@ -14,6 +15,8 @@
 /** @type {any} */ let audio = null;
 /** the ambience bed asked for last (id) */
 let wantBed = '';
+/** the music asked for last ('' = none) */
+let wantMusic = '';
 /** @type {Map<string, number>} key → when it was last touched (ms) */
 const held = new Map();
 const now = () => (typeof performance !== 'undefined' ? performance.now() : Date.now());
@@ -23,6 +26,7 @@ export const sound = {
   connect(a) {
     audio = a && typeof a.play === 'function' ? a : null;
     if (audio && wantBed && typeof audio.playAmbience === 'function') audio.playAmbience(wantBed, { fade: 1.2 });
+    if (audio && wantMusic && typeof audio.playMusic === 'function') audio.playMusic(wantMusic, { fade: 1.5 });
     if (audio && audio.enabled !== false && typeof setInterval === 'function') {
       const id = /** @type {any} */ (setInterval(sweep, 250));
       if (id && typeof id.unref === 'function') id.unref();   // never keeps a Node run alive
@@ -44,6 +48,15 @@ export const sound = {
   ambience(place) {
     wantBed = `amb_${place}`;   // the first place is entered before connect(): connect plays it
     if (audio && typeof audio.playAmbience === 'function') audio.playAmbience(wantBed, { fade: 1.2 });
+  },
+  /** the music track, or none; asking for the one already playing changes nothing
+   *  @param {string | null} id @param {number} [fade] seconds */
+  music(id, fade = 1.5) {
+    const want = id || '';
+    if (want === wantMusic) return;
+    wantMusic = want;
+    if (!audio || typeof audio.playMusic !== 'function') return;
+    if (want) audio.playMusic(want, { fade }); else audio.stopMusic(fade);
   },
   /** @param {string} key */
   stop(key) {

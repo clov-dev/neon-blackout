@@ -29,6 +29,7 @@
 import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixelcore.js';
 import { NEON } from './art.js';
 import { SHELL, LEGS, TUBE, EYE, ATTACK } from './hero.js';
+import { run } from './save.js';
 import { sound } from './sound.js';
 import { say, curtain } from './speech.js';
 
@@ -190,7 +191,7 @@ export function createCombat(o) {
     f.freeze = 6;
     spark(A.x, A.y - 14, 9);
     sound.play('hurt', A.x, A.y);
-    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); curtain(OUT_T / 60, 0.6, 1.0); }   // the tube goes out: black, a beat, the room again
+    if (f.hits >= HERO_HITS) { act.out = 1; run.outs++; sound.play('tube_out', A.x, A.y); curtain(OUT_T / 60, 0.6, 1.0); }   // the tube goes out: black, a beat, the room again
   };
 
   /** the tube's charge ran out: the guard breaks for a while */

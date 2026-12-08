@@ -98,14 +98,18 @@ for i, (n, l) in enumerate(KOR): header(n, l, 'ko', i + 1, os.path.join(OUT, f'h
 
 # the banner: the title over the street (the menu without its rows), the tagline in the game's letters under it
 src = Image.open(os.path.join(SP, 'cover_src.png')).convert('RGB')   # 960 x 540, the title at scale 2
-ban = src.crop((0, 30, 960, 330)).convert('RGBA')
+# the title sits at the banner's middle, so a wide crop of it (a Notion cover) still shows all of it; the sky above
+# the street's top is filled with the sky's commonest colour
+sky = max(src.crop((0, 0, 960, 1)).convert('RGB').getcolors(4096))[1]
+ban = Image.new('RGB', (960, 300), sky); ban.paste(src.crop((0, 0, 960, 267)), (0, 33))
+ban = ban.convert('RGBA')
 shade = Image.new('RGBA', ban.size, (0, 0, 0, 0)); sh = shade.load()
 for y in range(ban.size[1]):
-    a = max(0, int(200 * (y - 200) / 100)) if y > 200 else 0
+    a = max(0, int(200 * (y - 215) / 85)) if y > 215 else 0
     for x in range(ban.size[0]): sh[x, y] = (7, 6, 12, min(220, a))
 ban = Image.alpha_composite(ban, shade)
 bp = ban.load()
-for text, font, y, c in [('A small robot. The last light in a city going dark.', 'ui', 258, hexc('#d6d0de'))]:
+for text, font, y, c in [('A small robot. The last light in a city going dark.', 'ui', 266, hexc('#d6d0de'))]:
     pts, w = ink(text, font); x0 = (960 - w * 2) // 2
     for (u, v) in pts:
         for a in range(2):

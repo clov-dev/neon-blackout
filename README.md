@@ -1,94 +1,113 @@
-# Neon Blackout
+<p align="center"><img src="docs/itch/banner.png" alt="NEON BLACKOUT" width="100%"></p>
 
-정전된 네온 도시를 배경으로 한 2D 픽셀 액션 게임 프로젝트예요. 지금은 **아트 방향을 확인하는 데모** 단계예요.
-그림은 한 장도 손으로 그리지 않고 전부 코드로 생성했고, 조명은 실시간으로 계산해요.
+<p align="center"><b><a href="https://clov04.itch.io/neon-blackout">▶ Play on itch.io / itch.io에서 바로 플레이</a></b></p>
 
-![메인 메뉴](docs/screenshots/00-menu.png)
-![작업실 (게임 시작)](docs/screenshots/00-workshop.png)
-![시작 구간](docs/screenshots/01-start.png)
-![중반 구간](docs/screenshots/02-mid.png)
-![끝 구간](docs/screenshots/03-end.png)
-![고가 아래](docs/screenshots/04-underpass.png)
-![아파트 골목](docs/screenshots/04b-alley.png)
-![지하 통로](docs/screenshots/05-passage.png)
-![배전실](docs/screenshots/06-power.png)
-![전투: 네온관으로 막아 레이저를 되받아침](docs/screenshots/07-fight.png)
-![회상: 주인이 관을 쥐여 줌](docs/screenshots/08-flashback.png)
-![첫 보스: 배전 관리기](docs/screenshots/09-boss.png)
+A pixel-art action platformer about a small maintenance robot and the one light it was told to keep.
 
-- 기획과 개발 환경 설정(필수 스킬 설치 포함): **[docs/기획서.md](docs/기획서.md)**
-- 장면 설계 수치: [demo/DECISIONS.md](demo/DECISIONS.md)
+---
 
-## 실행
+<a name="english"></a>
+<img src="docs/itch/h_en_1.png" alt="01 About" width="100%">
 
-Windows에서는 저장소 루트의 `play.cmd`를 더블클릭하세요. 로컬 서버(포트 8201)를 띄우고 Chrome으로 열어요. RTX 3060 Ti 기준 60fps가 나와요.
+🌐 **English** / [한국어](#한국어)
 
-- 조작은 두 가지이고 둘 다 항상 켜져 있어요 (겹치는 키 없음)
-  - WASD형 (왼손 A·S·D·Shift·Space, 오른손 J): 이동 A·D, 막기 S 누르고 있기, 점프 Space, 대시 Shift, 공격 J
-  - 방향키형 (오른손 방향키, 왼손 Z·X·C): 이동 ←·→, 막기 ↓ 누르고 있기, 점프 Z, 대시 C, 공격 X
-  - 대시는 공중에서 한 번, 0.5초 쿨타임. 막기는 웅크리고 네온관을 방패처럼 앞으로 드는 것. W·↑는 점프가 아니에요
-- 소리: 효과음 34개, 장소마다 환경음 하나, 음악 두 곡을 코드로 합성해 넣었어요(`tools/make-sfx.mjs`). 음악은 보스전(120bpm 라단조, 낮게 뛰는 베이스와 차가운 아르페지오, 보스가 깨어날 때 시작해 부서질 때 사라짐)과 엔딩(76bpm 바장조, 따뜻한 패드와 오르골 선율, 관을 꽂은 뒤부터 제목 화면까지)뿐이고, 나머지는 도시의 소리만 있어요. 쇠로 된 로봇이 젖은 도시에 있는 느낌으로, 모든 충격음 아래 낮은 몸통 소리를 깔고 밝은 소리는 걸러 냈어요. 환경음: 작업실(벽 너머로 먹먹한 비, 작업등 험), 상점가(비, 꺼져 가는 네온의 웅웅거림, 먼 도시), 고가 아래(멀리 내리는 비, 구멍으로 쏟아지는 비 기둥, 물방울, 울림), 아파트 골목(조금 가벼운 비, 깨진 화면의 웅웅거림), 지하 통로(울리는 물방울, 배관 울림, 가끔 새는 김), 배전실(변압기 험, 가끔 튀는 스파크). 조준이 멈출 때 나는 짧은 '삑'이 되받아칠 준비 신호예요. 브라우저는 첫 키 입력 전에는 소리를 막아서, 그 전의 소리는 나지 않아요
-- 메인 메뉴: 비 내리는 밤의 상점가, 작업실 문 앞(문틈으로 작업등 불빛)이에요. 로봇은 아직 안에 있어서 거리엔 아무도 없어요. 하늘에 걸린 네온 제목 NEON BLACKOUT이 지직거리고(BLACKOUT의 두 번째 O가 꺼져 가요) 젖은 바닥에 일렁이며 비쳐요. **시작**을 누르면 제목 네온이 끊기듯 꺼지고(도시의 불이 꺼지고) 회상 장면이 나온 뒤, 작업실에서 로봇의 네온관이 켜져요. 엔딩을 본 뒤의 제목 화면은 **메인 메뉴**·**설정**이고, 메인 메뉴를 누르면 평소의 제목 화면으로 돌아가요. 저장된 게임이 있으면 메뉴가 **이어하기**·**새로 시작**·**설정**으로 바뀌어요. **설정**에서 전체 소리·음악·효과음·환경음을 따로 10%씩 조절해요(←→, 브라우저에 저장). 메뉴는 ↑↓와 Enter·Space·Z, 뒤로는 Esc·X, 마우스로도 돼요. `?scene=workshop`이나 `play.cmd demo`는 메뉴를 건너뛰어요
-- 로딩 화면(`demo/loader.js`): 페이지를 열면 바로 게임과 같은 픽셀로 그린 비 오는 밤거리, 네온관 제목(글자 하나가 꺼져 감), 깜빡이며 켜지는 초록 관, "불을 켜는 중…"이 나와요. 장면을 굽는 동안에도 움직이도록 깜빡임과 비는 CSS로 돌리고, 첫 프레임들이 그려지면 사라져요
-- 언어: 설정의 **언어**(←→ 또는 Enter)로 한국어·English를 바꿔요(브라우저에 저장, `?lang=en`으로도 가능). 자막·쪽지·전광판·방송·분필·메뉴가 모두 바뀌어요. 영어 글자는 엔진의 5×7 글꼴을 같은 줄 높이에 얹었고, 영어 자막은 두 배 빠르게 타이핑돼 같은 시간 안에 끝나요(`demo/lang.js`)
-- 일시정지: 게임 중 Esc(또는 P)를 누르면 장면이 멈추고 계속·저장하기·설정·메인 메뉴 카드가 떠요. 설정은 메뉴와 같은 소리 세 갈래 음량이고, Esc·X를 다시 누르면 계속해요
-- 저장: 새 장소에 들어갈 때마다 자동으로 저장되고(브라우저에 한 칸), 일시정지의 **저장하기**로 지금 장소를 바로 저장해요("저장됨"). 메인 메뉴로 나갔다가 **이어하기**를 누르면 회상 없이 저장한 장소의 같은 입구에서 이어지고, 보스는 저장할 때 도달한 단계부터 싸워요. **새로 시작**은 저장을 지우고 회상부터, 엔딩(관을 꽂음)을 보면 저장이 지워져요
-- 회상 (시작할 때마다, Enter·Space·Esc를 길게 누르면 건너뜀): 정전 전날 밤의 작업실. 조금 바랜 따뜻한 색이에요. 말풍선 없이 컷 다섯 개로 보여 줘요
-  1. 자막 "정전이 시작된 밤". 주인(코트 차림의 사람, 머리는 검은 모자이크로 가림, 1픽셀로 그린 옷 주름과 빛·그늘, 로봇 키의 네 배)이 문틀을 짚고 밖을 봐요. 열린 문 너머 거리의 간판이 하나씩 꺼지고, 드론이 지나가며 스피커가 "등록 안 된 광원. 제거한다."이라고 해요
-  2. 주인이 작업등 아래에서 서둘러 관을 마저 납땜해요(불똥). 옆의 로봇은 손이 비어 있어요
-  3. 주인이 다 만든 관을 로봇에게 쥐여 주고, 관이 처음으로 켜져요
-  4. 주인이 자동응답기에 "이 불빛만은 꺼지지 않게 해 줘."를 녹음해요
-  5. 주인이 플러그와 꼬리표를 들고 한 번 돌아본 뒤 빗속으로 나가고 문이 닫혀요. 작업등이 꺼지고, 로봇은 관을 아끼려 스스로 꺼져요
-  - 회상이 끝나면 어둠 속에 "오랜 시간이 흘렀다."가 나온 뒤 작업실에서 관이 켜져요(시간이 흘렀다는 표시)
-- 시작: 작업실에서 네온관이 깜빡이며 켜지고 빛이 차올라요. 관의 밝기가 곧 로봇의 힘이라는 걸 처음부터 보여 줘요
-- 첫 만남 (글 없이 장면으로): 고가 아래에서 드론을 처음 보면 주인공 머리 위에 "!"가 뜨고 잠깐 멈춰요. 드론은 기름통 옆에 주저앉아 있던 로봇을 겨냥하고, 그 로봇이 일어나 레이저가 닿기 직전 관을 들어 되받아친 뒤 관이 꺼지며 주저앉아요. 그다음 고가 아래 드론은 느린 연습용 드론이에요(조준이 길고, 탄이 느리고, 박치기 없음). 한 번 본 장면은 다시 나오지 않아요
-- 전투: 고가 아래·아파트 골목·지하 통로에 경비 드론이 돌아다녀요. 가까이 가면 드론의 분홍 불빛이 주인공에게 고정되고 출구가 잠겨요. 드론은 거리를 두고 조준해요: 불빛이 실선으로 바뀌어 깜빡이다 잠깐 멈춘 뒤 분홍 레이저를 쏴요. 그때 드론 쪽을 보고 레이저가 닿기 직전(약 0.3초 안)에 막기를 누르면 네온관이 레이저를 초록빛으로 되받아쳐 드론을 맞혀요. 미리 웅크리고 있었으면 막기만 되고, 막을 때마다 네온관의 빛이 크게 줄어요. 막고 있는 동안에도 빛이 조금씩 줄고, 손을 떼면 다시 차요. 빛이 다 닳으면 관이 깜빡이며 잠깐 막을 수 없어요. 게이지는 따로 없고 네온관의 밝기가 게이지예요. 바로 밑으로 파고들면 드론이 몸통 박치기를 하는데, 이것도 막으면 드론이 튕겨 나가 어질어질해지고 그때 주먹을 넣을 수 있어요. 드론은 세 번 맞으면 떨어져요. 막기는 앞만 막고, 막는 동안은 천천히만 움직여요. 주인공은 세 번 맞으면 네온관이 꺼지고, 화면이 약 2초간 검게 디졸브된 뒤 그 방 입구에서 다시 시작해요. 체력 막대는 없어요
-- 말: 말풍선이나 대화창 없이, 세계에 남은 글과 소리만 있어요. 장소마다 한 줄이에요
-  - 작업실: 주인의 녹음 "이 불빛만은 꺼지지 않게 해 줘."는 회상에서 한 번만 나오고, 자동응답기 불은 꺼져 있어요. 작업대 옆에 서면 작업 표 "마지막 작업. 미완료."가 펼쳐져요
-  - 상점가: 청록 간판 가게 앞을 지나면 방송 "어서 오세요. 오늘도—"가 한 번 나오다 끊겨요
-  - 고가 아래: 드론을 처음 볼 때 보안 스피커 자막 "이상 광원. 제거." (왜 공격당하는지)
-  - 지하 통로: 꺼진 광고판 하나가 아직 "근무 종료 신호가 없습니다."를 흘려보내요
-  - 배전실: 소켓 옆 꼬리표 "여기라면 꺼지지 않아." 주인의 녹음("이 불빛만은 꺼지지 않게 해 줘.")에 대한 답이에요. 보스를 깬 뒤에만 펼쳐져요
-  - 한글은 폰트 파일 없이 12×12 픽셀 글자를 코드에 적어 그려요(`demo/hangul.js`)
-- 첫 보스, 배전 관리기 (배전실): 회상에서 불을 끊던 바로 그 기계예요. 천장 레일에 매달려 있고, 가슴의 보라 코어가 약점이에요. 변압기 받침대를 넘으면 깨어나고 출구가 잠겨요. 새 조작은 없고 지금까지의 막기·되받아치기·주먹만으로 이겨요. 단계마다 코어를 세 번 맞혀야 해요
-  1. 조준한 뒤 레이저 세 발을 일정한 박자로 쏴요. 한 발마다 새로 막기를 눌러야 되받아쳐지고, 계속 누르고 있으면 둘째·셋째는 막기만 돼서 관의 빛이 닳아요
-  2. 주인공 위로 와서 집게 팔을 들어 내려찍어요. 닿는 순간 막으면 팔이 박히고 몸통이 바닥까지 내려와요. 그때 코어를 주먹으로 쳐요. 피해도 몸통이 지쳐 바닥까지 처지니 그때 코어를 쳐요. 피하면 젖은 바닥을 따라 전류가 양쪽으로 퍼지니 점프로 넘어요(전류는 바닥에 서 있을 때만 맞고, 받침대 위나 공중에서는 안 맞아요). 받침대 위로 올라가도 집게는 받침대 위를 그대로 내려찍어요(그 위는 전류만 안 흘러요)
-  3. 방의 불을 모두 꺼요. 보이는 건 관의 빛과 조준선뿐이고, 박자도 불규칙해요. 레이저 세 발을 되받아쳐요
-  - 세 번 맞아 관이 꺼지면 방 입구에서 다시 시작하고, 보스는 레일에서 기다리다 그 단계부터 이어서 싸워요
-- 끝: 마지막 코어를 맞히면 보스가 부르르 떨며 불꽃을 튀기다 코어가 터지고, 팔과 집게·철판·코어 조각을 흩뿌린 뒤 목이 끊겨 바닥에 떨어져 두 동강이 나요(화면 흔들림, 불이 다시 켜짐). 그 뒤, 주인이 로봇 키에 맞춰 낮게 달아 둔 소켓 앞에서 ↓(막기)를 길게 눌러 관을 꽂아요. 소켓 왼쪽 벽에 분필로 "↓ 꽂기 / S"가 적혀 있어요(보스를 깬 뒤 다가가면 나타남). 관이 소켓에서 흔들림 없이 켜지고, 깜빡이던 호박색 등도 멈춰요. 로봇은 "여기라면 꺼지지 않아." 꼬리표 옆에 앉아 처음으로 눈을 천천히 감아요(이제 관을 아낄 필요가 없으니까요). 엔딩 음악이 흐르고 화면이 어두워져요
-- 에필로그: 비 내리는 도시를 상점가 끝에서 바라봐요. 거리엔 아무도 없고, 높은 건물 창 하나만 초록으로 흔들림 없이 켜져 있어요. 경비 드론이 날아와 그 창을 훑더니 스피커로 "등록된 광원."이라고 하고 그냥 지나가요. 내내 쫓기던 불빛을 이제는 아무도 끄지 않아요. 화면이 어두워지면 메인 메뉴의 제목이 이번에는 꺼지지 않고 켜져 있고, 그 아래 "끝"과 플레이 시간·꺼진 횟수가 나와요
-- 조작 안내: 글 상자 없이 벽에 분필로 적혀 있어요. 작업실 왼쪽 벽(관이 켜지고 로봇이 움직일 수 있게 되면 나타남)에는 걷기·점프·대시·메뉴, 고가 아래 들어가는 곳에는 첫 드론 전에 주먹·막기. 키 모양 그림, 하는 일, 그리고 다른 손 배치의 키가 작게 붙어 있어요
-- 자동 진행 데모: `play.cmd demo`
-- 게임은 메뉴 다음 작업실에서 시작해요. 작업실 문 → 상점가 → 고가 아래 → 반쯤 열린 셔터 → 아파트 골목(바깥 계단으로 올라가 복도를 지나 내려감) → 지하실 계단 → 지하 통로 → 끝의 철문 → 배전실로 이어지고, 왼쪽으로 걸으면 되돌아가요. 바로 보려면 주소 뒤에 `?scene=workshop`, `?scene=street`, `?scene=underpass`, `?scene=alley`, `?scene=passage`, `?scene=power`
-- GPU 경로에 문제가 있는 PC: `play.cmd soft` (소프트웨어 렌더링, 약 26fps)
+**NEON BLACKOUT** is a pixel-art action platformer that runs in the browser.
+The city's power manager has started cutting every *unregistered light source*. Block by block, the neon goes dark.
+In a workshop at the end of a rainy street, the robot wakes up holding what its owner left it: a green neon tube, and a recorded request — **"Keep this one light from going out."**
 
-`demo/engine/`은 pixelcore 원본에서 Windows GPU 문제 두 가지를 고친 버전이에요. 자세한 내용은 기획서의 "알려진 문제"에 있어요.
+<img src="docs/itch/gif2x_street.gif" alt="The shopping street, signs going out" width="100%">
 
-## 구성
+<img src="docs/itch/h_en_2.png" alt="02 How to fight" width="100%">
 
-| 경로 | 내용 |
-|---|---|
-| `demo/plan.json`, `demo/brief.json` | 장면 설계도: 레이어, 형태, 재질, 조명, 반사 (brief → plan으로 생성) |
-| `demo/art.js` | 코드로 그린 아트: 빌딩(창문, 부서진 지붕, 안테나), 네온 간판(추상 글리프) |
-| `demo/scene-art.js` | 거리: 가게 3곳, 고가도로, 전경 기둥, 간판 고정 장치, 소품(자판기, 전봇대, 자전거, 쓰레기) |
-| `demo/hero.js` | 주인공: 망토를 두른 정비 로봇(눈 깜빡임, 떨리는 네온관과 그 빛) |
-| `demo/workshop.js` | 장소 1, 네온 작업실: 작업대, 반만 만든 간판, 작업등 빛 속 먼지, 선반, 자동응답기, 거리로 난 문. 같은 방으로 만든 회상 장면(`flashbackScene`, 컷 다섯 개, 길게 눌러 건너뛰기) |
-| `demo/underpass.js` | 장소 3, 고가 아래: 낮은 상판과 거더, 뚫린 구멍으로 쏟아지는 비 기둥, 교각, 철망, 버려진 야영 흔적, 기둥 사이 물웅덩이, 청록 형광등, 셔터 내린 끝벽 |
-| `demo/alley.js` | 장소 4, 아파트 골목: 높은 아파트 벽과 제각각인 창문, 골목을 가로지른 빨랫줄(빨래가 바람과 지나가는 몸에 흔들림), 45° 철제 바깥 계단과 2층 복도(위아래로 움직이는 전투 자리), 깨진 대형 화면의 파란 깜빡임과 찢어지는 화면, 작은 분홍 술집 간판, 끝의 지하실 계단 |
-| `demo/power.js` | 장소 6, 배전실: 양쪽 배전반(하나는 열려 전선 뭉치가 보임), 천장 케이블 트레이와 늘어진 전선, 올라설 수 있는 받침대 위 변압기, 보라 철망등, 끝벽에 주인이 정해 둔 소켓과 종이 꼬리표, 깜빡이는 호박색 등, 가끔 튀는 전기 스파크와 그 섬광 |
-| `demo/owner.js` | 회상의 주인: 코트 차림의 사람(1픽셀, 부위별 빛·그늘), 머리는 검은 모자이크, 자세(작업·건네기·누르기·문틀 짚기·걷기)와 손에 든 것(관·플러그) |
-| `demo/boss.js` | 첫 보스 배전 관리기: 레일·목·몸통·코어·렌즈·집게 팔, 세 단계 패턴, 바닥 전류, 관이 꺼진 뒤 이어서 싸우기. 배전실의 `?autofight=1`은 규칙대로 싸우는 시험용 자동 조종(`idle`은 가만히, `turtle`은 계속 막기: 둘 다 져야 정상) |
-| `demo/menu.js` | 메인 메뉴: 상점가 장면 위에 깜빡이는 네온 제목과 바닥 반사, 시작(이어하기·새로 시작)·설정(소리 세 갈래 음량), 시작 때 제목이 꺼지는 연출, 일시정지 카드(저장하기 포함) |
-| `demo/epilogue.js` | 에필로그: 상점가 끝에서 본 도시, 초록 창 하나, 그 창을 훑고 "등록된 광원."이라 하고 지나가는 드론 |
-| `demo/lang.js` | 언어: 한국어 문장을 키로 한 영어 번역, `tr()`, 설정에 저장 |
-| `demo/loader.js` | 픽셀 로딩 화면: main.js보다 먼저 떠서 장면을 굽는 동안 보임 |
-| `demo/hints.js` | 벽의 분필 조작 안내: 키 그림(작은 글꼴과 화살표), 하는 일, 다른 손 배치의 키 |
-| `demo/save.js` | 저장: 브라우저 저장소 한 칸에 장소·입구·보스 단계. 장소에 들어갈 때 자동 저장 |
-| `demo/speech.js`, `demo/hangul.js` | 말: 화면 아래 자막(타자 치듯, 게임 시간 기준), 다가가면 펼쳐지는 종이 쪽지, 흘러가는 광고판 글자, 끊기는 방송 글자 / 코드로 적은 한글 픽셀 글꼴 |
-| `demo/sound.js`, `demo/audio/` | 소리: 모든 모듈이 sound.js로 소리를 냄(효과음, 장소별 환경음), audio/는 합성한 WAV(효과음 34개, 10초 반복 환경음 6개)와 manifest |
-| `tools/make-sfx.mjs` | 효과음 합성기: 오실레이터·잡음·필터·엔벨로프로 WAV를 만듦 (`node tools/make-sfx.mjs`) |
-| `demo/combat.js` | 첫 만남 장면("!", 쓰러진 로봇의 되받아치기 시범, 한 번만), 연습용 느린 드론, 전투: 경비 드론(순찰 → 발견 → 거리 두기 → 조준 → 레이저 / 파고들면 박치기 → 어질어질), 레이저 탄, 타이밍이 맞을 때만 되받아치기, 앞쪽만 막는 네온관 막기와 관의 빛 소모·회복·막기 깨짐, 짧은 한 대의 판정과 히트스톱·스파크, 넉백, 3대 맞으면 방 입구에서 다시 시작, 전투 중 출구 잠금 |
-| `demo/passage.js` | 장소 5, 지하 통로: 낮은 천장의 배관, 타일 벽과 노선 띠, 꺼진 광고판, 죽어 가는 비상등 하나, 천장에서 새는 물과 웅덩이, 분홍으로 탄 비상구 표지, 밸브에서 주기적으로 터지는 김(몸을 민다), 끝의 배전실 문 |
-| `demo/main.js` | 게임 루프: 플랫포머, 카메라, 네온 조명, 비, 젖은 바닥 반사 |
-| `demo/engine/` | [xikhar/pixelcore](https://github.com/xikhar/pixelcore) 엔진 사본 (MIT), Windows GPU 수정 포함 |
-| `demo/debug.html` | 셰이더 진단 페이지: 프로그램별 링크 시간과 실패 정보 |
+💡 **Your light is your life** — The tube is your shield and your gauge. Every block dims it; let go and it fills again.<br>
+⚡ **Throw the lasers back** — Guard just before a bolt lands and the tube throws it back at the drone. Guard too early and you only block.<br>
+👊 **Get in close** — Knock a ramming drone off balance, then punch.<br>
+📜 **No tutorials, no health bars** — The rules are shown, not told: a few subtitles, and words chalked on the walls.
+
+<img src="docs/itch/gif2x_laser.gif" alt="Throwing a laser back" width="100%">
+
+<img src="docs/itch/h_en_3.png" alt="03 The city" width="100%">
+
+🔧 **The workshop** where the owner left the robot.<br>
+🏮 **The shopping street**, signs going out one by one.<br>
+🌧 **The underpass**, rain pouring through the broken deck.<br>
+🏢 **The apartment alley**, a broken screen still flickering blue.<br>
+♨ **The tunnel**, steam bursting from the valves.<br>
+⚙ **The power room**, where the machine that turned the city off is still on duty.
+
+<img src="docs/itch/gif2x_underpass.gif" alt="The underpass" width="100%">
+
+<img src="docs/itch/gif2x_claw.gif" alt="The boss: the power manager" width="100%">
+
+<img src="docs/itch/h_en_4.png" alt="04 Controls" width="100%">
+
+| Action | Arrows | WASD |
+|---|---|---|
+| Move | ← → | A D |
+| Guard (hold) | ↓ | S |
+| Jump | Z | Space |
+| Dash | C | Shift |
+| Punch | X | J |
+| Menu · Save | Esc | P |
+
+Both layouts work at the same time. The game saves whenever you enter a new place; **Continue** on the title screen picks up where you left off.
+Best in Chrome or Edge with hardware acceleration on. Settings → Language switches between English and 한국어.
+
+<img src="docs/itch/h_en_5.png" alt="05 Keep it lit" width="100%">
+
+Every light in the city is going out. Will yours?
+
+<img src="docs/itch/gif2x_epilogue.gif" alt="Epilogue: one green window" width="100%">
+
+---
+
+## 한국어
+
+<img src="docs/itch/h_ko_1.png" alt="01 소개" width="100%">
+
+🌐 [English](#english) / **한국어**
+
+**네온 블랙아웃**은 작은 정비 로봇과, 로봇이 지켜야 하는 단 하나의 불빛에 관한 픽셀 액션 플랫포머예요. 브라우저에서 바로 플레이해요.
+도시의 전력 관리 기계가 *등록 안 된 광원*을 하나씩 끊기 시작했어요. 비 내리는 거리 끝 작업실에서, 로봇이 주인이 남긴 초록 네온관과 녹음된 부탁을 쥐고 깨어나요 — **"이 불빛만은 꺼지지 않게 해 줘."**
+
+<img src="docs/itch/h_ko_2.png" alt="02 싸우는 법" width="100%">
+
+💡 **빛이 곧 목숨** — 네온관은 방패이자 게이지예요. 막을 때마다 빛이 줄고, 손을 떼면 다시 차요.<br>
+⚡ **레이저 되받아치기** — 닿기 직전에 막으면 관이 레이저를 드론에게 되받아쳐요. 너무 일찍 막으면 막기만 돼요.<br>
+👊 **파고들기** — 박치기하는 드론을 막아 튕겨 내고, 비틀거릴 때 주먹을 넣어요.<br>
+📜 **튜토리얼도, 체력 막대도 없어요** — 규칙은 몇 줄의 자막과 벽에 분필로 적힌 글씨로만 보여 줘요.
+
+<img src="docs/itch/gif2x_break.gif" alt="보스를 부수는 장면" width="100%">
+
+<img src="docs/itch/h_ko_3.png" alt="03 도시" width="100%">
+
+🔧 **작업실** 주인이 로봇을 두고 떠난 곳.<br>
+🏮 **상점가** 간판이 하나씩 꺼져 가는 거리.<br>
+🌧 **고가 아래** 부서진 상판 사이로 비가 쏟아지는 곳.<br>
+🏢 **아파트 골목** 깨진 화면이 아직 파랗게 깜빡이는 곳.<br>
+♨ **지하 통로** 밸브에서 김이 터지는 곳.<br>
+⚙ **배전실** 도시의 불을 끈 그 기계가 아직 근무 중인 곳.
+
+<img src="docs/itch/h_ko_4.png" alt="04 조작" width="100%">
+
+| 동작 | 방향키 | WASD |
+|---|---|---|
+| 이동 | ← → | A D |
+| 막기 (누르고 있기) | ↓ | S |
+| 점프 | Z | Space |
+| 대시 | C | Shift |
+| 주먹 | X | J |
+| 메뉴 · 저장 | Esc | P |
+
+두 배치가 동시에 켜져 있어요. 새 장소에 들어갈 때마다 자동으로 저장되고, 제목 화면의 **이어하기**로 이어서 해요.
+하드웨어 가속을 켠 Chrome·Edge에서 가장 잘 돌아가요. 설정 → 언어에서 한국어와 English를 바꿔요.
+
+<img src="docs/itch/h_ko_5.png" alt="05 불을 지켜" width="100%">
+
+도시의 불이 모두 꺼져 가요. 당신의 불빛은 끝까지 남을까요?
+
+---
+
+📊 [발표 자료 (웹 슬라이드)](https://clov-dev.github.io/neon-blackout-slides/) · 📝 [기획서](docs/기획서.md) · 🛠 [개발 노트](docs/개발노트.md)
+
+<sub>WebGL2 · JavaScript · <a href="https://github.com/xikhar/pixelcore">pixelcore</a> engine (MIT) — every pixel, sound and light drawn in code — made by Clov</sub>

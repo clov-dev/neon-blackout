@@ -320,7 +320,7 @@ export function powerScene(back) {
         sim.next = 70 + Math.floor(hash2(sim.k, 3, seed) * 150);
       }
     };
-    sim.tag = createNote('여기까지.', SOCKET.x + px(18), SOCKET.y - px(16), 44);   // the owner's tag on the socket
+    sim.tag = createNote('여기라면\n꺼지지 않아.', SOCKET.x + px(18), SOCKET.y - px(16), 44);   // the owner's tag on the socket: the answer to his recording (the light that must not go out). It opens only once the machine is down
     /** the room's lamps on or off (the boss's third stage cuts them) @param {boolean} on */
     const roomLights = (on) => { sim.dark = !on; for (const l of sim.lamps ?? []) (on ? l.ignite() : l.douse()); app.renderer?.setEnvironment?.(on ? ENV : DARK_ENV); };
     // ?autofight=1: a test autopilot that plays the boss by the rules a player learns (parry each bolt, guard the
@@ -377,7 +377,7 @@ export function powerScene(back) {
         if (sim.plugged === 420) { resetBossRun(); clearSave(); app.switchTo('menu', { ending: true }); }
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
-      sim.tag.update(sim.ctl.anim.x);
+      sim.tag.update(sim.boss.open ? sim.ctl.anim.x : -1e4);
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       if (!sim.dark) sparks();

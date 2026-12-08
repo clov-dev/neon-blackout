@@ -35,7 +35,7 @@ const G = { PARRY: 18, DRAIN: 1 / 240, BLOCK: 0.34, REGEN: 1 / 150, BROKEN: 90 }
 const HERO_HITS = 3, OUT_T = 80, CORE_HP = 3;
 /** ticks: waking, a stage's change, the aim (and its still part), the burst's beat, the claw raised, its drop,
  *  stuck (missed), sagged (guarded), a flinch */
-const T = { WAKE: 170, SHIFT: 110, AIM: 50, HOLD: 16, BEAT: 30, RAISE: 40, DROP: 10, STUCK: 140, SAG: 190, FLINCH: 30, COOL: 50 };
+const T = { WAKE: 170, SHIFT: 110, AIM: 50, HOLD: 16, BEAT: 30, RAISE: 40, DROP: 10, STUCK: 140, SAG: 190, FLINCH: 30, COOL: 50, BREAK: 80 };
 /** px/s: the trolley, a bolt, a thrown-back bolt, the current on the floor */
 const V = { RAIL: 70, BOLT: 190, BOLT3: 215, BACK: 300, CURRENT: 120 };
 /** the body: half width and half height (scene px); the core's radius */
@@ -74,7 +74,8 @@ export function createBoss(o) {
 
   /** @type {any} */
   const b = { x: 0, y: 0, dir: -1, hp: CORE_HP, stage: 0, state: 'sleep', t: 0, cd: 0, shots: 0, aimX: 0, aimY: 0, flinch: 0,
-    claw: { x: 0, y: 0, tx: 0 }, fronts: /** @type {any[]} */ ([]), rnd: 0, aimT: T.AIM, holdT: T.HOLD, goal: 0 };
+    claw: { x: 0, y: 0, tx: 0 }, fronts: /** @type {any[]} */ ([]), rnd: 0, aimT: T.AIM, holdT: T.HOLD, goal: 0,
+    /** broken apart: the body lies on the floor */ wreck: false, vy: 0, /** the pieces it shed */ junk: /** @type {any[]} */ ([]) };
 
   const f = {
     locked: false, restart: false, open: false, hits: 0, freeze: 0, flash: 0, cool: 0, reflects: 0,
@@ -85,8 +86,9 @@ export function createBoss(o) {
       b.x = o.rail.x1; b.dir = -1; b.flinch = 0; b.fronts = []; b.shots = 0; b.cd = 0; b.t = 0;
       b.hp = CORE_HP;
       // after the tube went out it waits on its rail, awake, for the hero to come back in, then goes on with the stage
-      // it was in (b.resume); beaten, it hangs dark at the far end
-      if (reached >= 4) { b.stage = 4; b.state = 'down'; b.y = o.ceil + 34; b.x = o.rail.x0; }
+      // it was in (b.resume); beaten, its wreck lies on the floor
+      b.wreck = false; b.junk = []; b.vy = 0;
+      if (reached >= 4) { b.stage = 4; b.state = 'down'; b.x = Math.round((o.rail.x0 + o.rail.x1) / 2); b.y = o.floor - BH; b.wreck = true; shed(true); }
       else { b.stage = 0; b.state = 'sleep'; b.y = reached > 0 ? HOME : o.ceil + 34; b.resume = reached; }
       b.claw.x = b.x - 30; b.claw.y = b.y + 32;
       f.bolts = []; f.hits = 0; f.freeze = 0; f.flash = 0; f.cool = 0; f.restart = false; f.reflects = 0;
@@ -184,9 +186,38 @@ export function createBoss(o) {
   };
   const lock = () => { b.aimX = A.x; b.aimY = A.y - 12; };
 
+  /** the pieces the machine sheds as it breaks: its two arms and claws, plates, shards of the core
+   *  @param {boolean} settled already on the floor (a restart after the fight was won) */
+  const shed = (settled) => {
+    const x = Math.round(b.x), y = Math.round(b.y), P = [];
+    for (const s of [-1, 1]) {
+      P.push({ x: x + s * (BW - 3), y: y - 4, w: 15, h: 3, c: SHELL[1], top: SHELL[2], vx: s * 1.6, vy: -2.2, glow: 0 });   // an arm
+      P.push({ x: x + s * (BW + 6), y: y + 30, w: 9, h: 6, c: LEGS[2], top: SHELL[3], vx: s * 0.9, vy: -0.6, glow: 0 });     // its claw
+    }
+    for (let i = 0; i < 6; i++) {
+      const s = i & 1 ? 1 : -1, k = hash2(i, 11, seed);
+      P.push({ x: x + s * (6 + k * 26), y: y - BH + 2 + (i % 3) * 8, w: 4 + Math.round(k * 5), h: 3 + (i % 2) * 2, c: i === 4 ? AMBER[1] : i % 2 ? SHELL[2] : SHELL[1], top: SHELL[3], vx: s * (0.6 + k * 1.8), vy: -1.5 - k * 2.5, glow: 0 });
+    }
+    for (let i = 0; i < 5; i++) {
+      const k = hash2(i, 17, seed);
+      P.push({ x: x - 4 + i * 2, y: y - 2, w: 2, h: 2, c: VIOLET[3], shard: true, glow: 1, vx: (k - 0.5) * 3.4, vy: -2.6 - k * 1.5 });  // the core's shards
+    }
+    if (settled) for (const p of P) { p.x = Math.round(p.x + p.vx * 22); p.y = o.floor - p.h; p.rest = true; p.glow = 0; }
+    b.junk = P;
+  };
+
   /** one tick of the machine @param {number} dt @param {any} cam */
   const boss = (dt, cam) => {
     b.t++;
+    for (const p of b.junk) {   // the shed pieces fall, bounce once or twice, and lie still
+      if (p.glow > 0) p.glow = Math.max(0, p.glow - 0.006);
+      if (p.rest) continue;
+      p.vy += 0.25; p.x += p.vx; p.y += p.vy; p.vx *= 0.99;
+      if (p.y + p.h >= o.floor) {
+        p.y = o.floor - p.h;
+        if (p.vy > 1.4) { p.vy *= -0.35; p.vx *= 0.6; if (p.w > 6) sound.play('land', p.x, p.y, 0.5); } else { p.rest = true; p.x = Math.round(p.x); }
+      }
+    }
     if (b.flinch > 0) b.flinch--;
     const bob = Math.round(Math.sin(b.t / 22) * 2), hx = A.x;
     b.dir = hx < b.x ? -1 : 1;
@@ -216,13 +247,38 @@ export function createBoss(o) {
         toward(b.x, HOME, 30, dt);
         if (b.t >= T.SHIFT) {
           b.stage++; b.hp = CORE_HP; b.t = 0; b.cd = 40; b.fronts = [];
-          if (b.stage >= 4) { b.state = 'down'; reached = 4; f.open = true; sound.play('boss_down', b.x, b.y); sound.stop('boss-rail'); o.lights(true); }
+          if (b.stage >= 4) { b.state = 'break'; reached = 4; sound.stop('boss-rail'); sound.play('boss_cut', b.x, b.y); }
           else { reached = b.stage; b.state = 'move'; if (b.stage === 3) { o.lights(false); sound.play('boss_cut', b.x, b.y); } }
         }
         break;
       }
-      case 'down':    // powered down: it rolls back along its rail to the far end and hangs there, dark
-        toward(o.rail.x0, o.ceil + 34, 24, dt); b.claw.x = b.x + 18; b.claw.y = b.y + 40; b.aimX = b.x; b.aimY = o.floor;
+      case 'break':   // beaten: it shudders and spits sparks, the core bursts, it sheds its arms and plates, the neck snaps
+        if (!b.wreck) {
+          rest();
+          if (b.t % 5 === 0) { const em = b.t % 10 ? EM.sparks : EM.violet; ps.burst(em, Math.round(b.x + (rnd() - 0.5) * BW * 2), Math.round(b.y + (rnd() - 0.5) * BH * 2), 4 + (b.t >> 4)); }
+          if (b.t % 16 === 0) sound.play('boss_hit', b.x, b.y, 0.5 + b.t / 160);
+          if (b.t % 20 === 0 && cam && cam.addTrauma) cam.addTrauma(0.12 + b.t / 400);
+          if (b.t >= T.BREAK) {
+            b.wreck = true; b.vy = -1;
+            spark(b.x, b.y, 30, EM.violet, VIOLET_LIGHT); ps.burst(EM.sparks, Math.round(b.x), Math.round(b.y), 24);
+            f.flash = 14;
+            sound.play('boss_down', b.x, b.y); sound.play('boss_hit', b.x, b.y, 1.4);
+            if (cam && cam.addTrauma) cam.addTrauma(0.7);
+            o.lights(true);
+            shed(false);
+          }
+        } else {          // the body drops from its snapped neck and hits the floor
+          b.vy += 0.32; b.y += b.vy;
+          if (b.y >= o.floor - BH) {
+            b.y = o.floor - BH; b.state = 'down'; b.t = 0; f.open = true;
+            sound.play('boss_slam', b.x, o.floor); ps.burst(EM.sparks, Math.round(b.x), o.floor - 2, 14);
+            if (cam && cam.addTrauma) cam.addTrauma(0.55);
+          }
+        }
+        break;
+      case 'down':    // the wreck on the floor: now and then a spark from the snapped neck or the cracked core
+        b.aimX = b.x; b.aimY = o.floor;
+        if (b.t % 53 === 0) ps.burst(EM.sparks, Math.round(b.x + (b.t % 106 ? 0 : -4)), b.t % 106 ? o.rail.y + 16 : Math.round(b.y), 3);
         break;
       case 'move': {  // along the rail: stage 1 keeps its distance, 2 rides over the hero, 3 moves erratically
         rest();
@@ -345,7 +401,8 @@ export function createBoss(o) {
 
   /** the machine, scene px @param {any} B */
   const drawBoss = (B) => {
-    const dark = b.stage === 0 || b.stage >= 4, shake = b.state === 'shift' ? ((b.t >> 1) & 1 ? 1 : -1) : b.flinch > 0 ? ((b.flinch >> 1) & 1 ? 1 : -1) : 0;
+    const breaking = b.state === 'break' && !b.wreck;
+    const dark = b.stage === 0 || (b.stage >= 4 && !breaking), shake = breaking ? ((b.t >> 1) & 1 ? 1 : -1) * (b.t > 50 ? 2 : 1) : b.state === 'shift' ? ((b.t >> 1) & 1 ? 1 : -1) : b.flinch > 0 ? ((b.flinch >> 1) & 1 ? 1 : -1) : 0;
     const x = Math.round(b.x) + shake, y = Math.round(b.y), ry = o.rail.y;
     B.style(S_BODY);
     // the rail under the ceiling, its hangers
@@ -354,6 +411,7 @@ export function createBoss(o) {
     // the trolley on the rail, its wheels, and the neck down to the body
     B.rect(x - 14, ry - 4, 28, 4, SHELL[1]); B.rect(x - 14, ry - 5, 28, 1, SHELL[3]);
     for (const wx of [-10, 6]) B.rect(x + wx, ry - 1, 4, 3, LEGS[1]);
+    if (b.wreck) { drawWreck(B, x, y, ry); return; }
     B.rect(x - 4, ry + 4, 8, Math.max(0, y - BH - ry - 4), SHELL[1]); B.rect(x - 4, ry + 4, 2, Math.max(0, y - BH - ry - 4), SHELL[2]);
     for (let ny = ry + 10; ny < y - BH - 2; ny += 9) B.rect(x - 5, ny, 10, 2, SHELL[0]);   // the neck's sleeves
     // the body: a heavy box with chamfered corners, lit on top, hazard stripes along its foot, vents
@@ -378,7 +436,7 @@ export function createBoss(o) {
     // the glowing parts: the core, the lens and its beam
     B.style(S_GLOW);
     S_GLOW.emis = dark ? 20 : b.stage === 3 ? 60 : b.flinch > 0 ? 130 : 105;
-    const coreC = dark ? VIOLET[0] : b.flinch > 0 && b.flinch & 2 ? 0xffffff : VIOLET[2];
+    const coreC = dark ? VIOLET[0] : (b.flinch > 0 && b.flinch & 2) || (breaking && (b.t & 4)) ? 0xffffff : VIOLET[2];
     B.rect(x - CORE, y - CORE + 2, CORE * 2, CORE * 2 - 4, coreC); B.rect(x - CORE + 2, y - CORE, CORE * 2 - 4, CORE * 2, coreC);
     if (!dark) B.rect(x - 2, y - 2, 3, 3, VIOLET[3]);
     for (let k = 0; k < b.hp && !dark; k++) B.rect(x - 6 + k * 5, y - BH + 3, 3, 2, VIOLET[3]);   // its charge, three pips
@@ -395,6 +453,35 @@ export function createBoss(o) {
     S_GLOW.emis = aiming ? 92 : 48; B.style(S_GLOW);
     const step = aiming ? 1 : 3;
     for (let i = 3; i < n; i += step) B.rect(Math.round(lx + (ex2 * i) / n), Math.round(ly + (ey2 * i) / n), 1, 1, aiming ? PINK[2] : PINK[1]);
+  };
+  /** the broken machine: a snapped neck stub with its cables on the trolley; the body cracked in two on the floor,
+   *  its core socket empty; the shed pieces round it @param {any} B @param {number} x @param {number} y @param {number} ry */
+  const drawWreck = (B, x, y, ry) => {
+    const stub = 12, fell = b.state === 'down' || y > ry + 60;
+    B.rect(x - 4, ry + 4, 8, stub, SHELL[1]); B.rect(x - 4, ry + 4, 2, stub, SHELL[2]);
+    B.rect(x - 5, ry + 4 + stub, 3, 1, SHELL[0]); B.rect(x + 1, ry + 3 + stub, 4, 1, SHELL[0]);   // the jagged break
+    for (const [cx, n] of [[-2, 9], [2, 6]]) for (let i = 0; i < n; i++) B.rect(x + cx + (i > 4 ? (cx < 0 ? -1 : 1) : 0), ry + 5 + stub + i, 1, 1, LEGS[1]);   // cables hanging out
+    // the body in two halves (once it has landed, the left one tipped up on a piece), a gap between them
+    const x0 = x - BW, w = BW, h = BH * 2;
+    for (const [hx, dy, side] of [[x0, fell ? -3 : 0, -1], [x0 + w + 1, 0, 1]]) {
+      const y0 = y - BH + dy;
+      B.rect(hx + (side < 0 ? 3 : 0), y0, w - 3, h, SHELL[2]); B.rect(hx, y0 + 3, w, h - 6, SHELL[2]);
+      B.rect(hx + (side < 0 ? 3 : 0), y0, w - 3, 2, SHELL[3]); B.rect(hx, y0 + h - 4, w, 1, SHELL[0]);
+      for (let k = 0; k < w - 6; k += 6) if ((k / 6 + (side > 0 ? 1 : 0)) % 3) B.rect(hx + 3 + k, y0 + h - 3, 3, 3, AMBER[1]);
+      for (let k = 0; k < 3; k++) B.rect(hx + (side < 0 ? 5 : w - 14), y0 + 6 + k * 3, 9, 1, SHELL[0]);
+      // its half of the empty core socket, jagged
+      const sx = side < 0 ? hx + w - CORE - 2 : hx;
+      B.rect(sx, y0 + BH - CORE - 2, CORE + 2, CORE * 2 + 4, SHELL[0]);
+      for (let k = 0; k < CORE * 2 + 4; k += 3) B.rect(side < 0 ? hx + w - 1 : hx, y0 + BH - CORE - 2 + k, 1, 2, SHELL[1]);
+      B.rect(sx + (side < 0 ? 2 : 3), y0 + BH - 1 + side, 2, 2, VIOLET[0]);   // a dead shard left in the socket
+    }
+    for (const p of b.junk) {
+      if (p.shard && p.glow > 0) continue;
+      const px = Math.round(p.x), py = Math.round(p.y);
+      B.rect(px, py, p.w, p.h, p.shard ? VIOLET[0] : p.c); if (p.w > 4 && p.top) B.rect(px, py, p.w, 1, p.top);
+    }
+    for (const p of b.junk) if (p.shard && p.glow > 0) { S_GLOW.emis = Math.round(30 + p.glow * 90); B.style(S_GLOW); B.rect(Math.round(p.x), Math.round(p.y), p.w, p.h, p.glow > 0.3 ? VIOLET[3] : VIOLET[2]); }
+    B.style(S_BODY);
   };
   /** an arm segment, 4 px thick @param {any} B */
   const limb = (B, /** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1) => {

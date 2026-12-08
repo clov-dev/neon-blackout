@@ -31,7 +31,10 @@ const P = /** @type {Record<string, number[]>} */ ({
   arm: [COAT[0], COAT[2], COAT[3]], armFar: [COAT[0], COAT[0], COAT[1]],
   leg: [TROU[0], TROU[1], TROU[2]], legFar: [TROU[0], TROU[0], TROU[1]], shoe: [0x050405, 0x0c0a0c, TROU[2]],
   skin: [SKIN[0], SKIN[1], SKIN[2]], hair: [HAIR[0], HAIR[1], HAIR[2]],
+  mask: [HAIR[0], HAIR[0], HAIR[0]],
 });
+/** the head is never shown: a black mosaic of MOS px blocks, each block one of these near-blacks (fixed per block) */
+const MOS = 3, MOS_TONES = [HAIR[0], COAT[0], HAIR[1], COAT[1], HAIR[0], COAT[2]];
 const IDS = Object.keys(P);
 /** grid: local px, the feet at (OX, OY) */
 const GW = 56, GH = 104, OX = 24, OY = 100;
@@ -45,7 +48,7 @@ export function createOwner() {
   const S_BODY = liveStyle({ z, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
   const S_GLOW = liveStyle({ z: z - 0.006, occ: 0, emis: 112, emisGI: 0, outline: null, shade: 'flat' });
   const st = { x: 0, y: 0, f: 1, pose: 'stand', hold: '', light: 1, dist: 0, t: 0 };
-  const grid = new Int8Array(GW * GH);
+  const grid = new Int8Array(GW * GH), tone = new Int8Array(GW * GH);
   /** lay part `id` at local (x, y) */
   const put = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ id) => {
     const gx = Math.round(x) + OX, gy = Math.round(y) + OY;
@@ -100,10 +103,17 @@ export function createOwner() {
     for (let y = top - 3; y <= top + 3; y++) for (let x = -4; x <= 3; x++) if (!(y < top && (x < -3 || x > 2))) put(x + lx(y), y, id('collar'));
     // ---- the head: an oval leaning forward with the pose, the hair over its top and back; the neck
     const hx = 1 + lx(-89), hy = -89 + bob + (st.pose === 'work' || st.pose === 'press' ? 1 : 0);
-    limb(hx - 1, hy + 5, hx - 1, top, 2.4, 2.4, id('skin'));
-    oval(hx, hy, 5.6, 6.6, id('skin'));
-    put(hx + 6, hy + 1, id('skin')); put(hx + 6, hy + 2, id('skin'));   // the nose
-    oval(hx - 0.5, hy - 1.2, 6, 6, id('hair'), (x, y) => y < hy - 2 || x < hx - 1 || (y < hy + 3 && x < hx + 1));
+    // the head and neck as a censor mosaic: whole MOS × MOS blocks inside an oval, each a fixed near-black
+    for (let j = 0; j < 6; j++) for (let i = 0; i < 5; i++) {
+      const bx = Math.round(hx) - 7 + i * MOS, by = Math.round(hy) - 8 + j * MOS;
+      if (((bx + 1 - hx) / 7) ** 2 + ((by + 1 - hy - 1.5) / 8.6) ** 2 > 1) continue;
+      const k = (i * 7 + j * 13 + ((i * j) % 5)) % MOS_TONES.length;
+      for (let v = 0; v < MOS; v++) for (let u = 0; u < MOS; u++) {
+        put(bx + u, by + v, id('mask'));
+        const gx = bx + u + OX, gy = by + v + OY;
+        if (gx >= 0 && gy >= 0 && gx < GW && gy < GH) tone[gy * GW + gx] = k;
+      }
+    }
     // ---- the near arm: shoulder, elbow, hand; the pose is where the hand is
     const [ax, ay] = handL(), sx = 1 + lx(-74), sy = -74 + bob, ex = Math.round((sx + ax) / 2) - (ay < -60 ? -1 : 3), ey = Math.round((sy + ay + bob) / 2) + (ay < -60 ? 5 : 1);
     limb(sx, sy, ex, ey, 3.2, 2.8, id('arm')); limb(ex, ey, ax, ay + bob, 2.8, 2.3, id('arm'));
@@ -138,6 +148,7 @@ export function createOwner() {
           let c = 0;
           if (p) {
             const ramp = P[IDS[p - 1]];
+            if (ramp === P.mask) { c = MOS_TONES[tone[gy * GW + gx]]; if (c !== runC || run < 0) { flush(gx); run = gx; runC = c; } continue; }
             const ahead = gx + lit >= 0 && gx + lit < GW ? grid[gy * GW + gx + lit] : 0, behind = gx - lit >= 0 && gx - lit < GW ? grid[gy * GW + gx - lit] : 0;
             const above = gy > 0 ? grid[(gy - 1) * GW + gx] : 0;
             c = ahead !== p ? ramp[2] : behind !== p ? ramp[0] : above !== p && above === 0 ? ramp[2] : ramp[1];

@@ -362,7 +362,7 @@ export function workshopScene(next) {
       sim.ctl.update(dt, sim.dash.update(booting ? STILL : demo ? sim.pilot.input : input, sim.ctl.anim));
       if (booting) {   // dark, a few starter blinks, then the glow climbs
         const t = sim.boot++;
-        if (t === -DARK + 20) say('그 뒤로, 불은 다시 켜지지 않았다.', { hold: 2.2 });   // the time jump, in the dark
+        if (t === -DARK + 20) say('오랜 시간이 흘렀다.', { hold: 2.2 });   // the time jump, in the dark (the tube's first blink follows)
         if (t === 0) sound.play('tube_boot');
         HERO.act.energy = t >= RISE ? Math.min(1, (t - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => t >= a && t < b) ? 0.7 : 0;
         if (t === BOOT - 10) sim.heard = true;   // the owner's line was heard in the flashback: not again here

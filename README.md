@@ -51,7 +51,7 @@ In a workshop at the end of a rainy street, the robot wakes up holding what its 
 | Menu · Save | Esc | P |
 
 Both layouts work at the same time. The game saves whenever you enter a new place; **Continue** on the title screen picks up where you left off.
-Best in Chrome or Edge with hardware acceleration on. Settings → Language switches between English and 한국어.
+💻 **PC only** — a desktop browser and a keyboard; phones and tablets are not supported. Best in Chrome or Edge with hardware acceleration on. Settings → Language switches between English and 한국어.
 
 <img src="docs/itch/h_en_5.png" alt="05 Keep it lit" width="100%">
 
@@ -100,7 +100,7 @@ Every light in the city is going out. Will yours?
 | 메뉴 · 저장 | Esc | P |
 
 두 배치가 동시에 켜져 있어요. 새 장소에 들어갈 때마다 자동으로 저장되고, 제목 화면의 **이어하기**로 이어서 해요.
-하드웨어 가속을 켠 Chrome·Edge에서 가장 잘 돌아가요. 설정 → 언어에서 한국어와 English를 바꿔요.
+💻 **PC 전용**이에요. 키보드가 있는 컴퓨터 브라우저에서 해 주세요(휴대폰·태블릿 불가). 하드웨어 가속을 켠 Chrome·Edge에서 가장 잘 돌아가요. 설정 → 언어에서 한국어와 English를 바꿔요.
 
 <img src="docs/itch/h_ko_5.png" alt="05 불을 지켜" width="100%">
 

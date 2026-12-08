@@ -26,6 +26,7 @@ import { drawUi as drawSubtitle, createNote } from './speech.js';
 import { createDash } from './dash.js';
 import { createBoss, resetBossRun } from './boss.js';
 import { clearSave } from './save.js';
+import { createChalk } from './hints.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
 
 const plan = /** @type {any} */ (wplan);
@@ -320,6 +321,8 @@ export function powerScene(back) {
         sim.next = 70 + Math.floor(hash2(sim.k, 3, seed) * 150);
       }
     };
+    /** the owner's chalk by the socket: hold ↓ facing it (the guard) to plug the tube in. It shows once the way is open */
+    sim.chalk = createChalk([[['v'], '꽂기', 'S']], SOCKET.x - px(118), SOCKET.y - px(40)); sim.chalkA = 0;
     sim.tag = createNote('여기라면\n꺼지지 않아.', SOCKET.x + px(18), SOCKET.y - px(16), 44);   // the owner's tag on the socket: the answer to his recording (the light that must not go out). It opens only once the machine is down
     /** the room's lamps on or off (the boss's third stage cuts them) @param {boolean} on */
     const roomLights = (on) => { sim.dark = !on; for (const l of sim.lamps ?? []) (on ? l.ignite() : l.douse()); app.renderer?.setEnvironment?.(on ? ENV : DARK_ENV); };
@@ -380,6 +383,7 @@ export function powerScene(back) {
       }
       HERO.update(dt, sim.ctl.anim, sim.wind.sample, sim.dash.k);
       sim.tag.update(sim.boss.open ? sim.ctl.anim.x : -1e4);
+      sim.chalkA = Math.max(0, Math.min(1, sim.chalkA + (sim.boss.open && !plugged && A.x > SOCKET.x - px(160) ? 1 : -1) / 50));
       sim.life.actor(sim.ctl.body, sim.ctl.anim.vx, sim.ctl.anim.vy);
       sim.life.update(dt, cam);
       if (!sim.dark) sparks();
@@ -401,6 +405,7 @@ export function powerScene(back) {
           r.batch.style(S_PLUG); r.batch.rect(SOCKET.x - 1, SOCKET.y - 9, 2, 9, TUBE[1]); r.batch.rect(SOCKET.x, SOCKET.y - 8, 1, 7, TUBE[2]);
         }
         sim.tag.draw(r.batch);
+        sim.chalk.draw(r.batch, sim.chalkA);
         sim.life.draw(r.batch, 1);
         sim.refl.light(B.lamps[0].x, B.lamps[0].y, B.lamps[0].color, B.lamps[0].radius);
         sim.ps.drawInto(r.batch, r.fx);

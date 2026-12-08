@@ -35,6 +35,8 @@ const SIGN_LIGHT = { kind: 'point', x: 0, y: 0, z: 40, color: hexToLinear(PINK[2
 const MAIN = ['시작', '설정'], MAIN_SAVED = ['이어하기', '새로 시작', '설정'];
 /** the pause card in play (Esc): go on, the same settings, or back to the title */
 const PAUSE = ['계속', '저장하기', '설정', '메인 메뉴'];
+/** after the ending: back to the ordinary title (its sign buzzing again), or the settings */
+const END = ['메인 메뉴', '설정'];
 const BUSES = [['전체 소리', 'master'], ['음악', 'music'], ['효과음', 'sfx'], ['환경음', 'ambience']];
 const TEXT = 0xe8e2d4, DIM = 0x8a8498, INK = 0x08070c;
 /** the start: the sign buzzes (ticks), goes out, a beat of dark, then the workshop */
@@ -62,7 +64,7 @@ const LINES = TITLE.map((t) => inkOf(FONT_UI, t));
  *   sign · ending: after the socket: the sign is lit and steady, no letter failing (it buzzes again from the next start)
  */
 export function createMenu(app, W, H, o = {}) {
-  const pause = !!o.pause, ending = !!o.ending, TOP = pause ? PAUSE : o.saved ? MAIN_SAVED : MAIN;
+  const pause = !!o.pause, ending = !!o.ending, TOP = pause ? PAUSE : ending ? END : o.saved ? MAIN_SAVED : MAIN;
   let t = 0, page = 'main', sel = 0, going = -1, mode = 'start', msg = '', msgT = 0;
   const vol = (/** @type {string} */ b) => (app.audio && typeof app.audio.getVolume === 'function' ? app.audio.getVolume(b) : 1);
   const setVol = (/** @type {string} */ b, /** @type {number} */ v) => { if (app.audio && typeof app.audio.setVolume === 'function') app.audio.setVolume(b, Math.round(Math.min(1, Math.max(0, v)) * 10) / 10); };
@@ -115,6 +117,8 @@ export function createMenu(app, W, H, o = {}) {
         if (pick === '계속' || input.pressed('cancel')) { sound.play('guard'); return 'resume'; }
         if (pick === '저장하기') { sound.play('guard'); return 'save'; }
         if (pick === '메인 메뉴') { sound.play('tube_out'); return 'title'; }
+      } else if (page === 'main' && ending) {
+        if (pick === '메인 메뉴') { sound.play('guard'); return 'title'; }
       } else if (page === 'main') {
         if (pick === '이어하기') { mode = 'continue'; going = 0; }
         else if (pick) { mode = 'start'; going = 0; }

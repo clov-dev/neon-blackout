@@ -300,6 +300,8 @@ export function createLamp(opts) {
     if (fx.post > 0) { const q = Math.round(fx.post); rows.push(x0 + (w >> 1), y0 + h, 1, q, fc[1], x0 + (w >> 1) - 1, y0 + h + q - 1, 3, 1, fc[0], x0 + (w >> 1) - 1, y0 + h, 3, 1, fc[2]); }
     fr = new Int32Array(rows);
   }
+  /** the swing's wave (see get wave) */
+  let wave = 1;
   const flame = o.flame ?? ((M === FLICKER.flame || M === G) && !follow && !o.switch && !fx);
   const cols = o.colors && o.colors.length >= 3 ? o.colors : pal ? flameFrom(pal, typeof o.color === 'number' ? o.color : 0xd0d0d0) : [0x9a9a9a, 0xd0d0d0, 0xffffff];
   if (flame) tones.push(cols[1], cols[2]);
@@ -396,7 +398,7 @@ export function createLamp(opts) {
     if (st === LAMP_KINDLING) { const u = k < 0.7 ? k / 0.7 : (k - 0.7) / 0.3, sm = u * u * (3 - 2 * u); rk = k < 0.7 ? 0.3 + 0.8 * sm : 1.1 - 0.1 * sm; }
     S[RK] = rk;
     if (areas) areas[0].level = Math.round(k * 8) / 8;
-    if (k <= 0) { S[MAIN] = 0; S[SWING] = 0; S[FLICK] = 1; return; }
+    if (k <= 0) { S[MAIN] = 0; S[SWING] = 0; S[FLICK] = 1; wave = 0; return; }
     const br = m.breath > 0 ? Math.round(Math.sin(t * TAU / brP) * 3) / 3 : 0;
     S[MAIN] = intensity * k * m.base * (1 + br * m.breath);
     let w = 0;
@@ -404,7 +406,7 @@ export function createLamp(opts) {
     else if (m.wave === 'drop') { step(g); w = V[2] < m.duty ? 1 : m.amp; }
     else if (m.wave === 'sine') w = Math.round((0.5 + 0.5 * Math.sin(t * TAU / wvP)) * 8) / 8;
     else if (m.wave === 'square') { const p = t / wvP; w = p - Math.floor(p) < m.duty ? 1 : 0; }
-    S[SWING] = intensity * k * m.share * w;
+    S[SWING] = intensity * k * m.share * w; wave = w;
     if (T > 0) { step(g); S[FLICK] = 0.88 + 0.12 * V[2]; return; }
     // flickerAt(tab, t, 9, 0.88, 1), its arithmetic inline (the call would box t and the result every tick)
     const p = t * 9, i = Math.floor(p), j = i & 63;
@@ -426,6 +428,8 @@ export function createLamp(opts) {
     get lit() { return I[STATE] >= LAMP_KINDLING && I[STATE] <= LAMP_GUTTER; },
     /** 0..1: how far the light is up (kindle and gutter steps; no breath, no flicker) */
     get level() { return S[K]; },
+    /** the swing's wave this tick (1 = on; a neon dropout is below 1): a caller dims its baked tube with it */
+    get wave() { return wave; },
     /** 0.88..1 for the caller's flame pixels (the shape may flicker; the cast light does not) */
     get flick() { return S[FLICK]; },
     get x() { return S[X]; }, get y() { return S[Y]; },

@@ -30,10 +30,10 @@ import {
   rampFrom, buildPalette, registerPalette, hexToLinear,
   shapeMask, shapeFn, formRelief, formPlane, patternOf, paintSurface,
   createTilemap, createMoverWorld, createPlatformer, createPilot, createVirtualInput, createCamera, createHero,
-  createWind, createLife, createLamp, createCollider, createParticles, createWeather,
+  createWind, createLife, createLamp, createCollider, createParticles, createWeather, createEmitterSwitch,
   shapeOf, formOf, materialOf, mixRamps, createReflection,
 } from './engine/pixelcore.js';
-import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, GRADE, towerStage, signStage } from './art.js';
+import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, GRADE, towerStage, signStage, signBox, SIGN_LOOK } from './art.js';
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage, homeStage, HOME_LAMP } from './scene-art.js';
 import { workshopScene, flashbackScene } from './workshop.js';
 import { underpassScene } from './underpass.js';
@@ -170,10 +170,11 @@ function createSim(app, data) {
       sim.ps = createParticles({ capacity: 256, seed });
       sim.col = createCollider({ tilemap: MAP });
       sim.life = createLife({ wind: sim.wind, particles: sim.ps, events: app.events, collider: sim.col, view: [W, H], seed, layers: B.stack });
+      sim.neon = [];
       for (const [i, l] of B.lamps.entries()) {
         const plane = B.stack.planes.find((p) => p.name === l.layer);   // a lamp behind the play plane lives in that layer's px
         const { name, color, intensity, soft } = LIGHTS[i];
-        sim.life.add(createLamp({ x: l.x, y: l.y, color, intensity, soft, radius: l.radius, model: 'neon', important: i === 0, name, seed: seed + i, ...(plane ? { plane } : {}) }));
+        sim.neon[i] = sim.life.add(createLamp({ x: l.x, y: l.y, color, intensity, soft, radius: l.radius, model: 'neon', important: i === 0, name, seed: seed + i, ...(plane ? { plane } : {}) }));
       }
       // the workshop's door, ajar: the work lamp inside, steady and warm (amber, so the palette already holds its tones)
       sim.life.add(createLamp({ x: Math.round(HOME_LAMP.x * GRID.pxW), y: Math.round(HOME_LAMP.y * GRID.pxH), color: hexToLinear(NEON.amber[2]), intensity: 0.45, soft: true, radius: Math.round(HOME_LAMP.radius * GRID.pxH), model: 'steady', name: 'home', seed: seed + 99 }));
@@ -213,6 +214,27 @@ function createSim(app, data) {
 
 // ---- 3. The scene and the app -----------------------------------------------------------------------------------
 /** the life counts of the running scene (round.mjs reads __px.life) */
+/** The signs' tubes are baked emissive px: without this only their LIGHT flickered and the tube stayed lit. Each
+ *  sign's tube rect is switched (createEmitterSwitch) with its lamp: a neon dropout dims the tube too. Made once
+ *  per bake (it remembers the baked bytes). */
+/** @type {{ sw: any, lamp: number }[] | null} */
+let SIGN_SW = null, SIGN_OF = /** @type {any} */ (null);
+const signTubes = (/** @type {any} */ r, /** @type {any} */ baked, /** @type {any[]} */ lamps) => {
+  if (!lamps?.length || typeof r.updateLayerRect !== 'function') return;
+  if (!SIGN_SW || SIGN_OF !== baked) {
+    SIGN_SW = []; SIGN_OF = baked;
+    for (const s of /** @type {any[]} */ (plan.shapes)) {
+      const look = /** @type {any} */ (SIGN_LOOK)[s.id], name = B.layerOf[s.plane], layer = baked.layers.find((/** @type {any} */ l) => l.name === name), size = B.layerBox[name];
+      if (!look || !layer || !size) continue;
+      const [x0, y0, w, h, cx, cy] = signBox(s, { w: size[0], h: size[1] }, S.px, look.kind, look.glyphs);
+      let best = -1, bd = 1e9;   // its lamp: the nearest on the same layer
+      B.lamps.forEach((/** @type {any} */ l, /** @type {number} */ i) => { const d = Math.hypot(l.x - cx, l.y - cy); if (l.layer === name && d < bd) { bd = d; best = i; } });
+      if (best >= 0) SIGN_SW.push({ sw: createEmitterSwitch(r, layer, [{ x: x0, y: y0, w, h }], { steps: 4, start: 1 }), lamp: best });
+    }
+  }
+  for (const q of SIGN_SW) { const l = lamps[q.lamp]; if (l) q.sw.set(0, l.level * (l.wave >= 1 ? 1 : 0.3)); }
+};
+
 let lifeStats = () => /** @type {any} */ (null);
 
 /** @param {any} app */
@@ -240,6 +262,7 @@ function level(app, data) {
       if (!menu) { sim.step(dt, app.input); return; }
       sim.step(dt, IDLE);                                      // the street lives on; nobody walks it
       const go = menu.update(app.input);
+      if (go === 'title') { sound.music(null, 2); app.switchTo('menu', { menu: true }); return; }   // after the ending: the ordinary title again
       if (go === 'start') { clearSave(); resetBossRun(); resetRun(); sound.music(null); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
       else if (go === 'continue') {                            // the saved place, as it was entered
         const sv = loadSave();
@@ -261,6 +284,7 @@ function level(app, data) {
       sim.ps.drawInto(r.batch, r.fx);
       sim.life.drawFx(r.fx);
       sim.life.lights(r);                                      // the lamps (the nearest ten lit a frame)
+      signTubes(r, baked, sim.neon);                                  // and each sign's tube dims with its lamp's dropouts
       sim.life.areas(ENV);                                     // their spill on the planes behind
     },
     drawUi(/** @type {any} */ ui) { if (menu) menu.drawUi(ui); else { drawSubtitle(ui, W, H); ep?.drawUi(ui); } },
@@ -333,6 +357,11 @@ setClock(() => app.tick * STEP);   // subtitles run on the game clock
 app.events.on('jump', (/** @type {any} */ e) => sound.play('jump', e.x, e.y));
 app.events.on('land', (/** @type {any} */ e) => sound.play('land', e.x, e.y, e.hard ? 1.3 : Math.min(1, 0.4 + (e.fall ?? 0) / 60)));
 const page = /** @type {any} */ (globalThis).__px;
-if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; }   // the kits and the lights, for the checks
+if (page) { page.life = () => lifeStats(); page.lights = () => LIGHTS; page.signs = () => SIGN_SW?.map((q) => q.lamp) ?? null; }   // the kits and the lights, for the checks
 app.start();
 canvas.focus();
+// the loading card (index.html): gone once a few frames have been drawn (the shaders compile on the first ones)
+{
+  const card = typeof document !== 'undefined' && document.getElementById?.('load');
+  if (card) { const t0 = app.tick, id = setInterval(() => { if (app.tick - t0 >= 4) { clearInterval(id); card.classList.add('gone'); setTimeout(() => card.remove(), 700); } }, 50); }
+}

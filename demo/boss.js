@@ -66,6 +66,12 @@ export function createBoss(o) {
   };
   const NONE = { down: () => false, pressed: () => false, buffered: () => false, consume: () => {}, axisX: () => 0, axisY: () => 0, actions: [] };
   const HOME = o.ceil + 74, LOW = o.floor - BH - 8;
+  /** the top of whatever is solid under x (the floor, or the plinth): where a claw driven down at x lands */
+  const groundAt = (/** @type {number} */ x) => {
+    const tx = Math.max(0, Math.min(grid.w - 1, x >> 3));
+    for (let ty = Math.max(0, (o.ceil >> 3) + 2); ty < grid.h; ty++) if (grid.kinds[ty * grid.w + tx] === 1 && ty * 8 > o.ceil + 40) return Math.min(o.floor, ty * 8);
+    return o.floor;
+  };
   /** the lens, scene px: under the body's front */
   const lensAt = () => [b.x + b.dir * 6, b.y + BH + 3];
   /** the tube while guarding (combat.js) */
@@ -230,7 +236,7 @@ export function createBoss(o) {
         if (A.x > o.wake && b.resume > 0) { b.state = 'wake'; b.t = T.WAKE - 30; sound.play('drone_alert', b.x, b.y); sound.music('boss'); }
         else if (A.x > o.wake) {
           b.state = 'wake'; b.t = 0; sound.play('boss_wake', b.x, b.y); sound.music('boss');
-          if (!woken) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.2 });
+          if (!woken) say('등록 안 된 불빛. 끕니다.', { sfx: 'speaker', hold: 2.2 });
           woken = true;
           if (cam && cam.addTrauma) cam.addTrauma(0.25);
         }
@@ -309,19 +315,21 @@ export function createBoss(o) {
         break;
       case 'raise': { // stage 2: the claw lifts over the hero and shakes; where the hero is at the end is where it lands
         toward(hx, HOME + bob, V.RAIL * 0.8, dt);
-        b.claw.tx = A.x; b.claw.x = A.x; b.claw.y = b.y + 6 - Math.min(10, b.t >> 2) + ((b.t >> 1) & 1);
+        b.claw.tx = A.x; b.claw.x = A.x; b.land = groundAt(A.x); b.claw.y = b.y + 6 - Math.min(10, b.t >> 2) + ((b.t >> 1) & 1);
         b.aimX = A.x; b.aimY = o.floor;
         if (b.t >= T.RAISE) { b.state = 'drop'; b.t = 0; }
         break;
       }
       case 'drop': {  // it comes down
         const y0 = b.y - 4, k = Math.min(1, b.t / T.DROP);
-        b.claw.y = Math.round(y0 + (o.floor - 4 - y0) * k * k);
+        const land = b.land || o.floor, wet = land >= o.floor - 2;
+        b.claw.y = Math.round(y0 + (land - 4 - y0) * k * k);
         if (b.t >= T.DROP) {
-          sound.play('boss_slam', b.claw.x, o.floor);
+          sound.play('boss_slam', b.claw.x, land);
           if (cam && cam.addTrauma) cam.addTrauma(0.45);
-          spark(b.claw.x, o.floor - 2, 10, EM.sparks, CYAN_LIGHT);
-          const under = Math.abs(A.x - b.claw.x) < 13 && A.y > o.floor - 10;
+          spark(b.claw.x, land - 2, 10, EM.sparks, CYAN_LIGHT);
+          // under it: standing on whatever it hit (the floor, or up on the plinth: no safe spot)
+          const under = Math.abs(A.x - b.claw.x) < 13 && A.y > land - 10 && A.y < land + 4;
           if (under && act.guard && act.out === 0) {
             const parry = act.guardT <= G.PARRY;
             blocked(parry); act.glint = 10; f.reflects += parry ? 1 : 0;
@@ -330,20 +338,19 @@ export function createBoss(o) {
             if (parry) { b.state = 'sag'; b.t = 0; } else { b.state = 'stuck'; b.t = 0; }
           } else {
             if (under) hurt(A.x < b.claw.x ? -1 : 1);
-            b.fronts.push({ x0: b.claw.x, d: 6, t: 0 });   // the current runs out both ways
-            sound.play('boss_zap', b.claw.x, o.floor);
+            if (wet) { b.fronts.push({ x0: b.claw.x, d: 6, t: 0 }); sound.play('boss_zap', b.claw.x, o.floor); }   // the current runs out both ways along the wet floor
             b.state = 'stuck'; b.t = 0;
           }
         }
         break;
       }
       case 'stuck':   // missed: the claw is stuck in the floor and the body sags after it (jump the current, then punch)
-        toward(b.claw.x - b.dir * 26, b.t < T.STUCK - 30 && b.t > 20 ? LOW : b.t <= 20 ? b.y : HOME, b.t < T.STUCK - 30 ? 110 : 60, dt);
+        toward(b.claw.x - b.dir * 26, b.t < T.STUCK - 30 && b.t > 20 ? Math.min(LOW, (b.land || o.floor) - BH - 8) : b.t <= 20 ? b.y : HOME, b.t < T.STUCK - 30 ? 110 : 60, dt);
         b.dir = A.x < b.x ? -1 : 1;
         if (b.t >= T.STUCK) { b.state = 'move'; b.t = 0; b.cd = T.COOL; }
         break;
       case 'sag': {   // guarded at the right moment: the claw is wedged and the body sags to the floor: punch the core
-        toward(b.claw.x - b.dir * 26, b.t < T.SAG - 30 ? LOW : HOME, b.t < T.SAG - 30 ? 120 : 60, dt);
+        toward(b.claw.x - b.dir * 26, b.t < T.SAG - 30 ? Math.min(LOW, (b.land || o.floor) - BH - 8) : HOME, b.t < T.SAG - 30 ? 120 : 60, dt);
         b.dir = A.x < b.x ? -1 : 1;
         if (b.t >= T.SAG) { b.state = 'move'; b.t = 0; b.cd = T.COOL; }
         break;

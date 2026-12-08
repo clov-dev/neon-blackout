@@ -193,7 +193,7 @@ export function createRobotHero(o = {}) {
       LEAN = st.dash > 0 || out ? 1 : act.hurt > 0 ? -1 : 0; LEAN_Y = hipY;
 
       B.style(S_BODY);
-      leg(-1, hipY, -1 + bf, by, LEGS[1], LEGS[2]);
+      leg(-1, hipY, -1 + bf, by, LEGS[2], LEGS[2]);   // one step up from the old darkest: the legs read against a dark ground
       // the torso under the cloak (only its front shows through the opening)
       rect(-2, top + 8, 6, hipY - top - 7, SHELL[1]);
       rect(3, top + 9, 1, hipY - top - 9, SHELL[2]);

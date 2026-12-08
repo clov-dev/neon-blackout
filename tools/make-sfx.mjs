@@ -429,17 +429,17 @@ function transformer(b, sec, amp) {
 /** @type {Record<string, { make: () => Float32Array, gain: number }>} */
 const A = {
   // the workshop: a quiet room, the rain muffled behind the wall, the work lamp's faint hum
-  amb_workshop: { gain: 0.45, make() { reseed(201); return loopOf((b, s) => { rain(b, s, 0.5, 0, 0); city(b, s, 0.15); neon(b, s, 0.05); lowpass(b, 800); }); } },
+  amb_workshop: { gain: 0.14, make() { reseed(201); return loopOf((b, s) => { rain(b, s, 0.5, 0, 0); city(b, s, 0.15); neon(b, s, 0.05); lowpass(b, 800); }); } },
   // the street: rain on everything, the dead signs buzzing, the city far off
-  amb_street: { gain: 0.5, make() { reseed(202); return loopOf((b, s) => { rain(b, s, 0.6, 0.8, 30); neon(b, s, 0.06); city(b, s, 0.3); }); } },
+  amb_street: { gain: 0.15, make() { reseed(202); return loopOf((b, s) => { rain(b, s, 0.6, 0.8, 30); neon(b, s, 0.06); city(b, s, 0.3); }); } },
   // under the overpass: the rain far beyond the deck, the column of it through the hole close by, drips, a hollow room
-  amb_underpass: { gain: 0.5, make() { reseed(203); return loopOf((b, s) => { rain(b, s, 0.45, 0.3, 6); noise(b, 'bp', 0, s, k_(1500), 0.8, k_(0.22)); drips(b, s, 1.2, 0.15); neon(b, s, 0.03); city(b, s, 0.2); return verb(b, 0.3, 1.3); }); } },
+  amb_underpass: { gain: 0.15, make() { reseed(203); return loopOf((b, s) => { rain(b, s, 0.45, 0.3, 6); noise(b, 'bp', 0, s, k_(1500), 0.8, k_(0.22)); drips(b, s, 1.2, 0.15); neon(b, s, 0.03); city(b, s, 0.2); return verb(b, 0.3, 1.3); }); } },
   // the apartment alley: lighter rain, the broken screen's whine and buzz, the city
-  amb_alley: { gain: 0.5, make() { reseed(204); return loopOf((b, s) => { rain(b, s, 0.45, 0.6, 18); neon(b, s, 0.07, 80); city(b, s, 0.25); }); } },
+  amb_alley: { gain: 0.15, make() { reseed(204); return loopOf((b, s) => { rain(b, s, 0.45, 0.6, 18); neon(b, s, 0.07, 80); city(b, s, 0.25); }); } },
   // the passage underground: drips in a hard room, pipes, steam letting go, the exit sign's buzz
-  amb_passage: { gain: 0.55, make() { reseed(205); return loopOf((b, s) => { drips(b, s, 1.6, 0.3); rumble(b, s, 0.25); steam(b, s, 2, 0.12); neon(b, s, 0.04); return verb(b, 0.35, 1.4); }); } },
+  amb_passage: { gain: 0.3, make() { reseed(205); return loopOf((b, s) => { drips(b, s, 1.6, 0.3); rumble(b, s, 0.25); steam(b, s, 2, 0.12); neon(b, s, 0.04); return verb(b, 0.35, 1.4); }); } },
   // the power room: the transformer, arcing now and then
-  amb_power: { gain: 0.5, make() { reseed(206); return loopOf((b, s) => { transformer(b, s, 0.2); drips(b, s, 0.3, 0.1); return verb(b, 0.2, 1.1); }); } },
+  amb_power: { gain: 0.3, make() { reseed(206); return loopOf((b, s) => { transformer(b, s, 0.2); drips(b, s, 0.3, 0.1); return verb(b, 0.2, 1.1); }); } },
 };
 
 // ---- music -------------------------------------------------------------------------------------------------------

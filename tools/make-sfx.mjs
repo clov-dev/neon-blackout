@@ -287,6 +287,91 @@ const S = {
     osc(b, 'sine', 80 / 60 + 0.4, 1.0, k_(392), sc(0.12, env.ar(0.1, 4)));
     return verb(drive(lowpass(b, 1800), 1.3), 0.2, 0.8);
   } },
+  // ---- the flashback ----
+  // the owner soldering the tube's electrode: a small fizz and crackle, a tick of the iron
+  solder: { gain: 0.3, pitchVar: 0.08, cooldown: 0.2, make() {
+    reseed(40); const b = buf(0.5);
+    noise(b, 'bp', 0, 0.45, k_(3200), 1, (u) => 0.25 * (1 - u) * (rnd() < 0.35 ? 1 : 0.25));
+    noise(b, 'hp', 0, 0.3, k_(5000), 0.7, sc(0.1, env.hit(5)));
+    body(b, 0, 300, 160, 0.03, 0.25);
+    return lowpass(b, 6000);
+  } },
+  // a sign far off going out: a dull pop and a short fizz, through the wall and the rain
+  neon_die: { gain: 0.45, pitchVar: 0.1, make() {
+    reseed(41); const b = buf(1.0);
+    body(b, 0, 140, 60, 0.12, 0.7);
+    noise(b, 'bp', 0.02, 0.35, expo(2200, 600), 1, (u) => 0.25 * (1 - u) * (rnd() < 0.5 ? 1 : 0.2));
+    osc(b, 'saw', 0, 0.4, expo(120, 50), sc(0.25, env.hit(5)));
+    return verb(lowpass(b, 900), 0.4, 1.4);
+  } },
+  // ---- the boss: the power room's manager ----
+  // it wakes: a deep relay thunk, a rising transformer hum, a two-tone horn
+  boss_wake: { gain: 0.65, make() {
+    reseed(42); const b = buf(2.4);
+    body(b, 0, 90, 35, 0.5, 1.2);
+    plate(b, 0, 170, 0.6, 0.3);
+    for (const [f, a] of [[50, 0.35], [100, 0.25], [150, 0.1]]) osc(b, 'sine', 0.2, 1.9, expo(f * 0.6, f), (u) => a * Math.min(1, u * 2) * (1 - Math.pow(u, 6)));
+    osc(b, 'saw', 1.2, 0.3, k_(196), sc(0.3, env.flat(0.15)));
+    osc(b, 'saw', 1.55, 0.45, k_(147), sc(0.3, env.ar(0.08, 3)));
+    return verb(drive(lowpass(b, 1500), 1.5), 0.35, 1.5);
+  } },
+  // the trolley running on its ceiling rail: a servo whine over iron wheels (a seamless loop)
+  boss_rail: { gain: 0.25, loop: true, make() {
+    reseed(43);
+    return loopOf((b, sec) => {
+      osc(b, 'saw', 0, sec, k_(220), (u, t) => 0.18 * (0.7 + 0.3 * Math.sin(t * 2 * Math.PI * 8)));
+      osc(b, 'sine', 0, sec, k_(55), k_(0.25));
+      noise(b, 'bp', 0, sec, k_(700), 1.2, (u, t) => 0.2 * (Math.sin(t * 2 * Math.PI * 12) > 0.6 ? 1 : 0.3));
+      lowpass(b, 1200);
+    }, 1, 0.25);
+  } },
+  // a claw driven into the floor: a huge iron hit and the concrete cracking
+  boss_slam: { gain: 0.8, make() {
+    reseed(44); const b = buf(1.5);
+    body(b, 0, 80, 28, 0.6, 1.4);
+    plate(b, 0, 140, 0.9, 0.45);
+    noise(b, 'lp', 0, 0.5, expo(3000, 150), 0.7, sc(0.7, env.hit(4)));
+    noise(b, 'bp', 0.08, 0.6, k_(1800), 1, (u) => 0.15 * (1 - u) * (rnd() < 0.2 ? 1 : 0.1));
+    return verb(drive(lowpass(b, 2500), 2), 0.35, 1.4);
+  } },
+  // the current running along the wet floor: a fast electric crackle
+  boss_zap: { gain: 0.45, cooldown: 0.1, make() {
+    reseed(45); const b = buf(0.9);
+    noise(b, 'bp', 0, 0.85, expo(1500, 4000), 1.2, (u) => 0.4 * (1 - u) * (rnd() < 0.3 ? 1 : 0.15));
+    osc(b, 'saw', 0, 0.8, k_(60), (u, t) => 0.25 * (1 - u) * (Math.sin(t * 2 * Math.PI * 30) > 0 ? 1 : 0.3));
+    return drive(lowpass(b, 5000), 1.6);
+  } },
+  // its core hit: a crack and a violet sizzle (heavier than a drone's)
+  boss_hit: { gain: 0.65, make() {
+    reseed(46); const b = buf(0.8);
+    body(b, 0, 150, 50, 0.25, 1);
+    plate(b, 0, 320, 0.4, 0.3);
+    noise(b, 'bp', 0, 0.5, expo(4000, 800), 1, sc(0.35, env.hit(5)));
+    return verb(drive(lowpass(b, 4000), 1.7), 0.25, 1);
+  } },
+  // a stage is over / the lights cut: every relay in the room dropping at once
+  boss_cut: { gain: 0.7, make() {
+    reseed(47); const b = buf(2.0);
+    for (let k = 0; k < 6; k++) body(b, k * 0.07, 210 - k * 15, 70, 0.08, 0.6);
+    for (const [r, a] of [[1, 0.5], [2, 0.25]]) osc(b, 'sine', 0.3, 1.6, expo(100 * r, 25 * r), (u) => a * Math.pow(1 - u, 1.3));
+    return verb(drive(b, 1.4), 0.35, 1.5);
+  } },
+  // it powers down for good: the hum sinking, the trolley's brake, a last horn note bending down
+  boss_down: { gain: 0.7, make() {
+    reseed(48); const b = buf(3.0);
+    for (const [r, a] of [[1, 0.5], [2, 0.3], [3, 0.12]]) osc(b, 'sine', 0, 2.8, expo(70 * r, 14 * r), (u) => a * Math.pow(1 - u, 1.2));
+    osc(b, 'saw', 0.4, 1.2, expo(196, 90), sc(0.25, env.ar(0.1, 2)));
+    body(b, 1.8, 120, 40, 0.3, 0.8);
+    return verb(drive(lowpass(b, 1400), 1.3), 0.4, 1.6);
+  } },
+  // the tube into the owner's socket: a heavy plug, a click, and a clean steady hum coming on
+  plug: { gain: 0.65, make() {
+    reseed(49); const b = buf(3.0);
+    body(b, 0, 200, 70, 0.1, 1);
+    plate(b, 0.02, 420, 0.2, 0.3);
+    for (const [f, a] of [[120, 0.3], [240, 0.15], [392, 0.1]]) osc(b, 'sine', 0.3, 2.6, k_(f), (u) => a * Math.min(1, u * 4) * (1 - Math.pow(u, 3)));
+    return verb(b, 0.3, 1.3);
+  } },
 };
 
 // ---- the ambience ------------------------------------------------------------------------------------------------

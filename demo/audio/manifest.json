@@ -157,6 +157,71 @@
         "tube_boot.wav"
       ],
       "gain": 0.55
+    },
+    "solder": {
+      "files": [
+        "solder.wav"
+      ],
+      "gain": 0.3,
+      "pitchVar": 0.08,
+      "cooldown": 0.2
+    },
+    "neon_die": {
+      "files": [
+        "neon_die.wav"
+      ],
+      "gain": 0.45,
+      "pitchVar": 0.1
+    },
+    "boss_wake": {
+      "files": [
+        "boss_wake.wav"
+      ],
+      "gain": 0.65
+    },
+    "boss_rail": {
+      "files": [
+        "boss_rail.wav"
+      ],
+      "gain": 0.25,
+      "loop": true
+    },
+    "boss_slam": {
+      "files": [
+        "boss_slam.wav"
+      ],
+      "gain": 0.8
+    },
+    "boss_zap": {
+      "files": [
+        "boss_zap.wav"
+      ],
+      "gain": 0.45,
+      "cooldown": 0.1
+    },
+    "boss_hit": {
+      "files": [
+        "boss_hit.wav"
+      ],
+      "gain": 0.65
+    },
+    "boss_cut": {
+      "files": [
+        "boss_cut.wav"
+      ],
+      "gain": 0.7
+    },
+    "boss_down": {
+      "files": [
+        "boss_down.wav"
+      ],
+      "gain": 0.7
+    },
+    "plug": {
+      "files": [
+        "plug.wav"
+      ],
+      "gain": 0.65
     }
   },
   "ambience": {
@@ -228,7 +293,17 @@
       "tape",
       "speaker",
       "broadcast",
-      "tube_boot"
+      "tube_boot",
+      "solder",
+      "neon_die",
+      "boss_wake",
+      "boss_rail",
+      "boss_slam",
+      "boss_zap",
+      "boss_hit",
+      "boss_cut",
+      "boss_down",
+      "plug"
     ]
   }
 }

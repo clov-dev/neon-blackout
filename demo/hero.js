@@ -24,6 +24,7 @@
 //     hurt    ticks left of the flinch: a lean back, the eye and the tube stutter
 //     out     ticks since the tube went out (0 = it has not): the robot sinks, the eye fades, no light
 //     inv     ticks of grace after a hit (no new hit lands; the tube stutters while it lasts)
+//     notube  the hand is empty: no tube, no glow, no light (the flashback before it was given; the end, plugged in)
 import { liveStyle, rampFrom, hexToLinear, hash2, Z } from './engine/pixelcore.js';
 import { sound } from './sound.js';
 
@@ -70,7 +71,7 @@ export function createRobotHero(o = {}) {
     trail: 0, trailV: 0, lift: 0, liftV: 0, hemT: 0, hemL: 0,
     blinkAt: 0, tubeLv: 100, armY: 0, dash: 0, moving: false,
   };
-  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, sit: 0, hurt: 0, out: 0, inv: 0 };
+  const act = { attack: 0, guard: false, glint: 0, energy: 1, broken: 0, guardT: 0, sit: 0, hurt: 0, out: 0, inv: 0, notube: false };
   const states = { state: 'idle' };
 
   /** the next blink: 2.5 – 5 s from now, seeded by the tick */
@@ -124,7 +125,7 @@ export function createRobotHero(o = {}) {
       st.x = Math.round(x); st.y = Math.round(y); st.f = f < 0 ? -1 : 1; st.dist = 0; st.tick = 0; st.air = false; st.land = 0;
       st.trail = 0; st.trailV = 0; st.lift = 0; st.liftV = 0; st.hemT = 0; st.hemL = 0; st.blinkAt = 150 + Math.floor(hash2(1, 7, seed) * 150);
       st.state = states.state = 'idle';
-      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.sit = 0; act.hurt = 0; act.out = 0; act.inv = 0;
+      act.attack = 0; act.guard = false; act.glint = 0; act.energy = 1; act.broken = 0; act.guardT = 0; act.sit = 0; act.hurt = 0; act.out = 0; act.inv = 0; act.notube = false;
     },
     /**
      * @param {number} dt @param {{ x: number, y: number, vx: number, vy: number, grounded: boolean, facing: number }} a
@@ -236,7 +237,7 @@ export function createRobotHero(o = {}) {
         rect(2, top + 9, 2, 2, SHELL[2]);
         rect(Math.min(3, hxp - 1), top + 10, 2, Math.max(1, hy - top - 10), SHELL[1]);
         rect(hxp - 1, hy, 3, 2, SHELL[2]);
-        rect(hxp, hy - 4, 2, 1, SHELL[0]); rect(hxp, hy + 4, 2, 1, SHELL[0]);   // the tube's end caps
+        if (!act.notube) { rect(hxp, hy - 4, 2, 1, SHELL[0]); rect(hxp, hy + 4, 2, 1, SHELL[0]); }   // the tube's end caps
       }
       // the punch: the free arm out of the cloak at chest height, a fist of bare shell (pulled back, out, back again)
       if (act.attack > 0) {
@@ -251,7 +252,8 @@ export function createRobotHero(o = {}) {
       if (act.out > 50 || (act.hurt > 0 && act.hurt & 4)) { /* the eye goes dark */ }
       else if (blink < 0 || blink >= 9) { rect(hx + 3, top + 3, 4, 1, EYE[2]); rect(hx + 7, top + 3, 1, 1, EYE[1]); }
       else if (blink >= 6) rect(hx + 4, top + 3, 3, 1, EYE[1]);
-      if (guard) {   // held up, the tube burns steady and bright; a white flare when it throws something back
+      if (act.notube) { /* an empty hand */ }
+      else if (guard) {   // held up, the tube burns steady and bright; a white flare when it throws something back
         S_TUBE.emis = act.glint > 0 ? 130 : Math.round(62 + 56 * act.energy); B.style(S_TUBE);
         const lowC = act.energy < 0.35 && act.glint === 0;   // nearly spent: the tube goes to its dim tone
         rect(hxp, hy - 4, 2, 9, lowC ? TUBE[0] : TUBE[1]);
@@ -264,7 +266,7 @@ export function createRobotHero(o = {}) {
       }
       // the tube's light: steady (what swings is its glow, not the light, or the street would boil through the palette);
       // held up as a guard, brighter and wider; out, none
-      if (typeof r.addLight === 'function' && act.out < 12) {
+      if (typeof r.addLight === 'function' && act.out < 12 && !act.notube) {
         L.x = st.x + st.f * (hxp + 1); L.y = st.y + hy;
         L.intensity = act.out > 0 ? 0.4 * (1 - act.out / 12) : act.broken > 0 ? 0.1 : (guard ? (act.glint > 0 ? 0.8 : 0.55) : 0.4) * (act.glint > 0 ? 1 : 0.15 + 0.85 * act.energy); L.radius = guard ? 40 : 34;
         r.addLight(L);

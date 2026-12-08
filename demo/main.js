@@ -35,13 +35,14 @@ import {
 } from './engine/pixelcore.js';
 import { ART_IDS, ART_RAMPS, CONC, METAL, NEON, GRADE, towerStage, signStage } from './art.js';
 import { SCENE_IDS, SCENE_RAMPS, PLY, RUST, shopStage, overpassStage, pillarStage, propStage, signMountStage, homeStage, HOME_LAMP } from './scene-art.js';
-import { workshopScene } from './workshop.js';
+import { workshopScene, flashbackScene } from './workshop.js';
 import { underpassScene } from './underpass.js';
 import { passageScene } from './passage.js';
 import { powerScene } from './power.js';
 import { alleyScene } from './alley.js';
 import { createDash } from './dash.js';
 import { createMenu } from './menu.js';
+import { resetBossRun } from './boss.js';
 import { sound } from './sound.js';
 import { drawUi as drawSubtitle, createCaption, setClock } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
@@ -214,7 +215,7 @@ function level(app, data) {
   const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, towerStage(S, B, B.seed), overpassStage(S, B, plan, B.seed), ...ART.stages, shopStage(S, B, plan, B.seed), homeStage(S, B, plan, B.seed), propStage(S, B, plan, B.seed),
     signStage(S, B, plan, B.seed), signMountStage(S, B, plan, B.seed), pillarStage(S, B, plan, B.seed)], view: [W, H], size: B.size, seed: B.seed });
   // the main menu is this street with nobody on it, the camera on the workshop's door (menu.js)
-  const menu = data?.menu ? createMenu(app, W, H) : null;
+  const menu = data?.menu ? createMenu(app, W, H, { ending: !!data.ending }) : null;
   const sim = createSim(app, menu ? { from: 'workshop', menu: true } : data);
   const GROUND_TOP = Math.round(plan.light.mirrors[0].line * GRID.pxH);
   lifeStats = () => sim.life.stats;
@@ -229,7 +230,7 @@ function level(app, data) {
     update(/** @type {number} */ dt) {
       if (!menu) { sim.step(dt, app.input); return; }
       sim.step(dt, IDLE);                                      // the street lives on; nobody walks it
-      if (menu.update(app.input) === 'start') app.switchTo('workshop', { fresh: true });   // the tube boots every time from the title
+      if (menu.update(app.input) === 'start') { resetBossRun(); app.switchTo('flashback'); }   // the night before (workshop.js), then the tube boots
     },
     time(/** @type {number} */ t) {                             // a still or a clip: the state at scene time t, replayed
       sim.reset();
@@ -261,7 +262,7 @@ function level(app, data) {
 /** ?scene=street, underpass, alley, passage or power opens that place straight away */
 const ASKED = new URLSearchParams(location.search).get('scene') ?? '';
 /** the game opens on the main menu (menu.js); ?scene=workshop skips it, and so does the autopilot (?demo=1) */
-const START = ['workshop', 'street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : new URLSearchParams(location.search).has('demo') ? 'workshop' : 'menu';
+const START = ['flashback', 'workshop', 'street', 'underpass', 'alley', 'passage', 'power'].includes(ASKED) ? ASKED : new URLSearchParams(location.search).has('demo') ? 'workshop' : 'menu';
 const canvas = /** @type {HTMLCanvasElement} */ (document.getElementById('view'));
 /** the keyboard: two layouts that share no key, so both are always on
  *   left hand on WASD:         A D walk · S guard · Space jump · Shift dash · J punch
@@ -299,7 +300,7 @@ const withPause = (make) => (/** @type {any} */ a, /** @type {any} */ data) => {
   });
 };
 
-const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a) => level(a, { menu: true }), workshop: withPause(workshopScene('street')), street: withPause(level), underpass: withPause(underpassScene('street', 'alley')), alley: withPause(alleyScene('underpass', 'passage')), passage: withPause(passageScene('alley', 'power')), power: withPause(powerScene('passage')) }, initial: START,
+const app = await createApp({ canvas, width: W, height: H, seed: B.seed, scenes: { menu: (/** @type {any} */ a, /** @type {any} */ d) => level(a, { menu: true, ending: !!d?.ending }), flashback: flashbackScene('workshop'), workshop: withPause(workshopScene('street')), street: withPause(level), underpass: withPause(underpassScene('street', 'alley')), alley: withPause(alleyScene('underpass', 'passage')), passage: withPause(passageScene('alley', 'power')), power: withPause(powerScene('passage')) }, initial: START,
   // two layouts, both always on (they share no key): see KEYS
   // W and ↑ do not jump (only 'up', for menus)
   input: { preset: 'platformer', keys: KEYS }, rendererOptions: { depth: B.stack.depth }, audio: { manifestUrl: 'audio/manifest.json', storageKey: 'game.audio' } });

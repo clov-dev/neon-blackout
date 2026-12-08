@@ -25,6 +25,8 @@ import { createDash } from './dash.js';
 import { sound } from './sound.js';
 import { say, drawUi as drawSubtitle, createNote } from './speech.js';
 import { createRobotHero, HERO_RAMPS, CLOAK, SHELL, LEGS, TUBE } from './hero.js';
+import { createOwner, OWNER_RAMPS } from './owner.js';
+import { draw as drawText, FONT_TINY } from './engine/ui/font.js';
 
 // the back wall stands right behind the play plane: a room, not a skyline (the plan gives a far plane depth 1), and
 // it holds the room's detail, so it gets the value range of a near plane (the plan's 20-36 flattens it to one dark)
@@ -50,8 +52,10 @@ const DUST = [0xffe2a4, 0xc8a070];
 /** the dust in the lamp's light: single px that drift and turn slowly, bright only while the light holds them */
 const MOTES = { spread: 360, speed: [1.5, 6], life: [2, 4.5], wander: 8, wind: 0, size: [1, 1], colors: DUST,
   alpha: [0, 0.95, 0.95, 0.8, 0], emissive: [0.5, 0.5], blend: 'add' };
-registerPalette('workshop', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, PAPER, ...LIT, ...LIT_HERO] }));
+registerPalette('workshop', buildPalette({ colors: B.colors, ramps: [...HERO_RAMPS, ...ART_RAMPS, ...SCENE_RAMPS, PAPER, ...LIT, ...LIT_HERO, ...OWNER_RAMPS] }));
 const ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE }, palette: 'workshop', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));   // a calm wobble: the room's walls are big flat faces, a strong one stains them
+/** the flashback's light: the same room, warmer and paler (a memory), its edges darkened in drawUi */
+const PAST_ENV = withUrlEnv(B.stack.apply({ ...B.env, grade: { ...B.env.grade, ...GRADE, exposure: 1.2, saturation: 0.72, tint: [1.08, 1, 0.88] }, palette: 'workshop', areas: [], bloom: { halo: 0 }, lights: { dither: 0.02, wobble: 0.12 } }));
 
 // ---- the art ------------------------------------------------------------------------------------------------------
 /** @param {any} ctx @param {string} plane @returns {[any, number]} the layer's px and its z */
@@ -392,6 +396,188 @@ export function workshopScene(next) {
       drawUi(/** @type {any} */ ui) { drawSubtitle(ui, W, H); },
       inspect() { const A = sim.ctl.anim; return { scene: 'workshop', motes: sim.ps.count, x: Math.round(A.x), y: Math.round(A.y), vx: Math.round(A.vx), state: A.state, pose: HERO.states.state, door: DOOR_X, leaving: sim.leaving, warnings: [...B.warnings, ...sim.life.warnings] }; },
       boxes() { const A = sim.ctl.anim; return [{ name: 'hero', role: 'figure', state: HERO.states.state, x: A.x - px(8), y: A.y - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
+    };
+  };
+}
+
+// ---- the flashback: the night before the blackout (docs/기획서.md "회상 장면과 첫 보스") ----------------------------
+// Played after 시작 on the title, every time (hold Enter, Space or Esc to skip). The same room, warmer and paler, with
+// the owner in it. No speech bubbles, no acting: five hard cuts, the story told by where the light is.
+//   bench   the owner at the bench, working on a tube in the lamp's light; the robot beside them, its hand empty
+//   door    the owner in the open door; out there the city's signs go out one by one; a drone, the speaker
+//   give    back at the bench: the owner hands the robot the finished tube, and it lights for the first time
+//   record  the owner at the answering machine, recording the one line; the robot watches, its tube lit
+//   leave   the owner in the door with a plug and a tag, looks back, goes out into the rain; the door shuts; the
+//           robot's tube goes down to save itself: then the game's own start (the tube booting) follows
+const CUTS = /** @type {[string, number][]} */ ([['bench', 420], ['door', 620], ['give', 420], ['record', 400], ['leave', 470]]);
+/** black between cuts (ticks), and how long a skip must be held */
+const CUT_GAP = 16, SKIP_HOLD = 45;
+/** the open door's view (scene px): the doorway roomStage paints */
+const DOORWAY = { x: X(0.86), w: X(0.93) - X(0.86), y: Math.round(0.42 * H) };
+/** the signs out there: x, y, w, h inside the doorway, their colour, and the tick of the door cut each dies on */
+const SIGNS = /** @type {any[][]} */ ([[6, 20, 4, 13, NEON.pink, 140], [15, 44, 11, 4, NEON.cyan, 205], [30, 12, 4, 11, NEON.amber, 265], [36, 52, 7, 6, NEON.violet, 320]]);
+const S_VIEW = { z: Z.HERO + 0.02, occ: 0, emis: 0, emisGI: 0, outline: null, shade: 'flat' };
+const S_SIGN = { z: Z.HERO + 0.019, occ: 0, emis: 116, emisGI: 0, outline: null, shade: 'flat' };
+const S_LED = { z: Z.FRONT, occ: 0, emis: 120, emisGI: 0, outline: null, shade: 'flat' };
+
+/**
+ * @param {string} next the scene after it (the workshop, booting) @returns {(app: any) => any}
+ */
+export function flashbackScene(next) {
+  return (/** @type {any} */ app) => {
+    const baked = bakeScene({ grid: GRID, layers: B.stack.layers, stages: [ground, wallStage, ceilingStage, shelfStage, roomStage, benchStage, foreStage], view: [W, H], size: B.size, seed: B.seed });
+    const seed = app.seed, cam = createCamera({ viewW: W, viewH: H, seed }), OWNER = createOwner();
+    const FL = standAt(LAMP.x)[1];
+    /** @type {any} */ const sim = {};
+    const focus = { x: 0, y: 0, w: 8, h: 16 };
+    const anim = { x: 0, y: FL, vx: 0, vy: 0, grounded: true, facing: 1 };
+    /** the robot's tube lighting the first time: the same starter blinks as the game's start */
+    const bootAt = (/** @type {number} */ k) => (k >= RISE ? Math.min(1, (k - RISE) / (BOOT - RISE - 10)) : BLINKS.some(([a, b]) => k >= a && k < b) ? 0.7 : 0);
+    /** put everyone where the cut opens, and the camera on them */
+    const enterCut = () => {
+      const id = CUTS[sim.cut][0], dw = DOORWAY.x + (DOORWAY.w >> 1);
+      sim.door = id === 'door' || id === 'leave';
+      /** owner x, facing, pose, hold · robot x, facing · the camera's x */
+      const at = /** @type {Record<string, any[]>} */ ({
+        bench: [LAMP.x - 30, 1, 'work', 'tubeoff', LAMP.x + 30, -1, LAMP.x],
+        door: [dw, 1, 'look', '', DOOR_X - px(80), 1, DOOR_X - px(40)],
+        give: [LAMP.x - 10, 1, 'stand', 'tubeoff', LAMP.x + 22, -1, LAMP.x],
+        record: [X(0.035) + 33, -1, 'stand', '', X(0.035) + 84, -1, X(0.035) + px(120)],
+        leave: [DOORWAY.x + 10, -1, 'stand', 'plug', DOOR_X - px(70), 1, DOOR_X - px(40)],
+      })[id];
+      OWNER.set({ x: at[0], y: FL, f: at[1], pose: at[2], hold: at[3] });
+      anim.x = at[4]; anim.facing = at[5]; anim.vx = 0;
+      HERO.reset(anim.x, anim.y, anim.facing);
+      HERO.act.notube = id === 'bench' || id === 'door';
+      if (id === 'give') HERO.act.energy = 0;
+      focus.x = at[6]; focus.y = FL - 40;
+      cam.snap(focus);
+    };
+    sim.reset = () => {
+      sim.cut = 0; sim.t = 0; sim.skip = 0; sim.done = false; sim.door = false; sim.shown = true; sim.led = false; sim.flash = 0; sim.shutAt = -1;
+      sim.wind = createWind({ x: 0, gust: 0, seed });
+      sim.ps = createParticles({ capacity: 128, seed });
+      sim.em = defineEmitters(sim.ps, { sparks: { colors: [0xffffff, 0xffe2a4, NEON.amber[2]] }, greens: { preset: 'sparks', colors: [0xffffff, TUBE[2], TUBE[1]] } });
+      sim.col = createCollider({ tilemap: MAP });
+      sim.life = createLife({ wind: sim.wind, particles: sim.ps, events: app.events, collider: sim.col, view: [W, H], seed, layers: B.stack });
+      const models = ['steady', 'neon', 'steady'], gain = [1.35, 0.3, 0.45];
+      sim.lamps = B.lamps.map((/** @type {any} */ l, /** @type {number} */ i) => sim.life.add(createLamp({ x: l.x, y: l.y, color: hexToLinear(plan.light.lamps[i].color), intensity: gain[i], soft: true, radius: l.radius, model: models[i], important: i === 0, name: `fb-lamp${i + 1}`, seed: seed + i })));
+      sim.amb = sim.life.add(createAmbience(sim.ps, [{ source: 'shaft', x: LAMP.x, w: px(30), y0: LAMP.y + 2, y1: LAMP.bench - 2, emit: MOTES, rate: 9, mask: px(8) }]));
+      const gTop = Math.round(plan.light.mirrors[0].line * GRID.pxH);
+      sim.refl = sim.life.add(createReflection({ axis: 'y', line: gTop, x: 0, y: gTop, w: GRID.pxW, h: GRID.pxH - gTop, src: [Z.FRONT, Z.WALL], row: 2, jitter: 1, gap: 0.3, fade: 0.6, stretch: 1.4, seed }));
+      cam.setScene({ pxW: GRID.pxW, pxH: GRID.pxH });
+      enterCut();
+    };
+    sim.step = (/** @type {number} */ dt, /** @type {any} */ input) => {
+      // the skip: held, it fills; let go, it drains
+      const hold = !!input && typeof input.down === 'function' && (input.down('confirm') || input.down('cancel') || input.down('jump'));
+      sim.skip = hold ? sim.skip + 1 : Math.max(0, sim.skip - 2);
+      if (sim.skip >= SKIP_HOLD && !sim.done) { sim.done = true; app.switchTo(next, { fresh: true }); return; }
+      const [id, len] = CUTS[sim.cut], t = sim.t++;
+      let ovx = 0;
+      switch (id) {
+        case 'bench':
+          if (t === 30) say('정전 전날 밤', { hold: 2.6 });
+          if (t > 40 && t % 52 === 0) { const [hx, hy] = OWNER.hand(); sim.ps.burst(sim.em.sparks, hx, hy - 3, 4); sim.flash = 5; sound.play('solder', hx, hy); }
+          break;
+        case 'door':
+          for (const sg of SIGNS) if (t === sg[5]) sound.play('neon_die', DOORWAY.x + sg[0], DOORWAY.y + sg[1]);
+          if (t === 330) sim.lamps[2].douse();
+          if (t === 372) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.4 });
+          break;
+        case 'give':
+          if (t === 70) OWNER.set({ pose: 'give' });
+          if (t === 120) { OWNER.set({ hold: '' }); HERO.act.notube = false; sound.play('tube_boot', anim.x, anim.y); }
+          HERO.act.energy = t >= 120 ? bootAt(t - 120) : 0;
+          if (t === 120 + RISE) sim.ps.burst(sim.em.greens, Math.round(anim.x - 6), Math.round(anim.y - 14), 6);
+          if (t === 250) OWNER.set({ pose: 'stand' });
+          break;
+        case 'record':
+          if (t === 50) OWNER.set({ pose: 'press' });
+          if (t === 64) { sim.led = true; say('이 불빛만은 꺼지지 않게 해 줘.', { sfx: 'tape', hold: 3.4 }); }
+          if (t === 330) { sim.led = false; OWNER.set({ pose: 'stand' }); }
+          break;
+        case 'leave':
+          if (t === 110) OWNER.set({ f: 1, pose: 'walk' });
+          if (t > 110 && sim.shown) { ovx = 36; OWNER.set({ x: 110 < t ? DOORWAY.x + 10 + Math.round((t - 110) * 0.6) : OWNER.x }); if (OWNER.x > DOORWAY.x + DOORWAY.w + 16) { sim.shown = false; sim.shutAt = t + 26; } }
+          if (sim.shutAt === t) { sim.door = false; sound.play('block', DOORWAY.x, FL); }
+          if (t === 300) sim.lamps[0].douse();
+          if (t > 320) { HERO.act.energy = Math.max(0, 1 - (t - 320) / 70); if (t > 390) HERO.act.out = Math.min(60, t - 390); }
+          if (t === 392) sound.play('tube_out', anim.x, anim.y, 0.7);
+          break;
+      }
+      OWNER.update(dt, ovx);
+      HERO.update(dt, anim, sim.wind.sample, 0);
+      sim.life.update(dt, cam);
+      sim.ps.update(dt, sim.col, sim.wind.sample);
+      if (sim.flash > 0) sim.flash--;
+      cam.update(dt, focus);
+      if (sim.t >= len) {
+        if (sim.cut === CUTS.length - 1) { if (!sim.done) { sim.done = true; app.switchTo(next, { fresh: true }); } return; }
+        sim.cut++; sim.t = 0; enterCut();
+      }
+    };
+    /** which tick of the current cut a sign dies on (never, in a cut that does not show it die) @param {any[]} sg */
+    const dieOf = (sg) => { const id = CUTS[sim.cut][0]; return id === 'door' ? sg[5] : id === 'leave' ? -1 : 1e9; };
+    /** the open door: the street at night through it, its signs, the rain; one by one the signs die @param {any} Bt */
+    const drawDoorway = (Bt) => {
+      const { x, w, y } = DOORWAY, h = FL - y, t = sim.t;
+      Bt.style(S_VIEW);
+      Bt.rect(x, y, w, h, 0x1a1836);
+      Bt.rect(x, y, w, h >> 1, 0x26224a);                                  // the city's glow low in the clouds: what a figure in the door reads against
+      for (const [bx, bw, bh] of [[0, 14, 70], [12, 18, 52], [28, 10, 84], [36, 20, 60]]) if (bx < w) Bt.rect(x + bx, FL - bh, Math.min(bw, w - bx), bh, 0x09080f);
+      Bt.rect(x, FL - 6, w, 6, 0x15132a);
+      for (let k = 0; k < 14; k++) { const rx = x + ((k * 13 + (t >> 1) * 3) % w), ry = y + ((k * 29 + t * 4) % (h - 8)); Bt.rect(rx, ry, 1, 3, 0x3a4668); }
+      Bt.style(S_SIGN);
+      for (const sg of SIGNS) {
+        const left = dieOf(sg) - t, on = left > 0 && (left > 24 || (left >> 2) % 2 === 0);
+        if (!on || sg[0] >= w) continue;
+        Bt.rect(x + sg[0], y + sg[1], Math.min(sg[2], w - sg[0]), sg[3], sg[4][2]);
+        Bt.rect(x + sg[0], FL - 5 + (sg[0] % 3), Math.min(sg[2], w - sg[0]), 2, sg[4][1]);   // its streak on the wet street
+      }
+      if (CUTS[sim.cut][0] === 'door' && t >= 350 && t < 450) {   // a drone crosses, its pink lens, its beam sweeping
+        const dxp = x + w - Math.round((t - 350) * 0.6);
+        if (dxp > x && dxp < x + w) { Bt.rect(dxp - 2, y + 30, 5, 2, 0x22222d); Bt.rect(dxp, y + 32, 1, 1, NEON.pink[3]); for (let i = 2; i < 40; i += 2) Bt.rect(dxp + (i >> 3), y + 32 + i, 1, 1, NEON.pink[2]); }
+      }
+    };
+    sim.reset();
+    const LED = { x: X(0.035) + px(5) + px(14), y: Math.round(0.74 * H) - px(7) + 2 };
+    return {
+      camera: cam,
+      enter() { sound.ambience('workshop'); app.renderer.setEnvironment(PAST_ENV); app.renderer.preloadPalette('workshop'); app.setLayers(baked); },
+      update(/** @type {number} */ dt) { sim.step(dt, app.input); },
+      time(/** @type {number} */ t) { sim.reset(); for (let i = 0, n = Math.round(t / STEP); i < n; i++) sim.step(STEP, IDLE); },
+      render(/** @type {any} */ r) {
+        sim.life.draw(r.batch, 0, r.camera);
+        if (sim.door) drawDoorway(r.batch);
+        if (sim.led) { r.batch.style(S_LED); r.batch.rect(LED.x, LED.y, 2, 1, NEON.pink[2]); }
+        if (sim.shown) OWNER.draw(r.batch);
+        HERO.draw(r);
+        sim.life.draw(r.batch, 1);
+        for (const l of B.lamps) sim.refl.light(l.x, l.y, l.color, l.radius);
+        sim.ps.drawInto(r.batch, r.fx, sim.amb.styles);
+        sim.life.drawFx(r.fx);
+        sim.life.lights(r);
+        if (sim.door) for (const sg of SIGNS) if (dieOf(sg) - sim.t > 0) r.addLight({ x: DOORWAY.x + sg[0], y: DOORWAY.y + sg[1] + 6, color: hexToLinear(sg[4][2]), intensity: 0.3, radius: px(70), kind: 'point', soft: true });
+        if (sim.door) r.addLight({ x: DOORWAY.x + (DOORWAY.w >> 1), y: FL - px(50), color: hexToLinear(0x6a78b8), intensity: 0.2, radius: px(60), kind: 'point', soft: true });   // the night through the door
+        if (CUTS[sim.cut][0] === 'record') r.addLight({ x: X(0.035) + px(20), y: FL - px(60), color: hexToLinear(0xffc890), intensity: 0.55, radius: px(110), kind: 'point', soft: true });   // the table lamp by the machine
+        if (sim.flash > 0) { const [hx, hy] = OWNER.hand(); r.addLight({ x: hx, y: hy - 3, color: hexToLinear(0xffe2a4), intensity: 0.4 + sim.flash * 0.1, radius: px(40), kind: 'point', soft: true }); }
+        sim.life.areas(PAST_ENV);
+      },
+      drawUi(/** @type {any} */ ui) {
+        // a memory: the edges darkened
+        for (let k = 0; k < 3; k++) { const e = 10 + k * 10, a = 0.3 - k * 0.09; ui.rect(0, 0, W, e, 0x08070c, a); ui.rect(0, H - e, W, e, 0x08070c, a); ui.rect(0, e, e, H - 2 * e, 0x08070c, a); ui.rect(W - e, e, e, H - 2 * e, 0x08070c, a); }
+        drawSubtitle(ui, W, H);
+        // the cut: black, fading in; the last one fades out
+        const t = sim.t, gap = sim.cut === 0 ? 40 : CUT_GAP, last = sim.cut === CUTS.length - 1, end = CUTS[sim.cut][1] - 40;
+        if (t < gap) ui.rect(0, 0, W, H, 0x000000, 1 - t / gap);
+        if (last && t > end) ui.rect(0, 0, W, H, 0x000000, Math.min(1, (t - end) / 30));
+        // the skip
+        drawText(ui, 'HOLD ENTER  SKIP', W - 8, H - 12, { font: FONT_TINY, color: 0x8a8498, outline: 0x08070c, align: 'right' });
+        if (sim.skip > 0) ui.rect(W - 8 - 60, H - 5, Math.round(60 * Math.min(1, sim.skip / SKIP_HOLD)), 1, TUBE[1]);
+      },
+      inspect() { return { scene: 'flashback', cut: CUTS[sim.cut][0], t: sim.t, skip: sim.skip, owner: OWNER.x, warnings: [...B.warnings, ...sim.life.warnings] }; },
+      boxes() { return [{ name: 'owner', role: 'figure', state: OWNER.pose, x: OWNER.x - 14, y: FL - 98, w: 28, h: 98 }, { name: 'hero', role: 'figure', state: HERO.states.state, x: anim.x - px(8), y: FL - HERO.H - 2, w: px(16), h: HERO.H + 2 }]; },
     };
   };
 }

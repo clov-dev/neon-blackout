@@ -57,10 +57,11 @@ const LINES = TITLE.map((t) => inkOf(FONT_UI, t));
 
 /**
  * @param {any} app @param {number} W @param {number} H
- * @param {{ pause?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title sign
+ * @param {{ pause?: boolean, ending?: boolean }} [o] pause: the card over a place in play (계속 · 설정 · 메인 메뉴), no title
+ *   sign · ending: after the socket: the sign is lit and steady, no letter failing (it buzzes again from the next start)
  */
 export function createMenu(app, W, H, o = {}) {
-  const pause = !!o.pause, TOP = pause ? PAUSE : MAIN;
+  const pause = !!o.pause, ending = !!o.ending, TOP = pause ? PAUSE : MAIN;
   let t = 0, page = 'main', sel = 0, going = -1;
   const vol = (/** @type {string} */ b) => (app.audio && typeof app.audio.getVolume === 'function' ? app.audio.getVolume(b) : 1);
   const setVol = (/** @type {string} */ b, /** @type {number} */ v) => { if (app.audio && typeof app.audio.setVolume === 'function') app.audio.setVolume(b, Math.round(Math.min(1, Math.max(0, v)) * 10) / 10); };
@@ -77,6 +78,7 @@ export function createMenu(app, W, H, o = {}) {
       if (going >= CUT) return false;
       return ((going * 7 + l * 3 + i * 5) % 11) > going / 4;   // stutters out, faster and faster
     }
+    if (ending) return true;
     if (l === WEAK[0] && i === WEAK[1]) { const k = t % 173; return !(k < 4 || (k > 9 && k < 12) || (k > 60 && k < 63) || (k > 120 && k < 140)); }
     return t % 487 > 3;                                          // the whole sign dips once in a while
   }

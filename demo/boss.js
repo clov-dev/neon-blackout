@@ -1,0 +1,424 @@
+// @ts-check
+// NEON BLACKOUT — the first boss: the power room's manager (docs/기획서.md "회상 장면과 첫 보스").
+//
+// Not a villain: the city's power manager, the machine that cut the "unauthorised lights" in the flashback, still
+// doing it. It hangs from a rail under the ceiling between the transformer and the owner's socket: a trolley, a
+// telescoping neck, a heavy body with a violet power CORE in its chest (its weak point), a pink lens under it, two
+// claw arms. It is beaten with the rules the hero already knows, nothing new to learn:
+//   1  LASER   it aims (the beam goes solid and blinks) and fires THREE bolts on a steady beat. Each one must be met
+//              by a fresh guard (↓ pressed just before it lands): a guard held through the burst only blocks the 2nd
+//              and 3rd, and blocks cost the tube. A bolt thrown back flies at the core.
+//   2  CLAW    it rides over the hero, raises a claw, and drives it into the floor. Guarded just as it lands, the
+//              claw sticks and the body sags to the floor: punch the core. Missed, the claw sticks a moment and
+//              CURRENT runs out both ways along the wet floor: jump it.
+//   3  DARK    it cuts the room's lights. The only light is the hero's tube and the boss's aim; it aims on an uneven
+//              beat (no rhythm to lean on) and fires single bolts. Throw three back.
+// Each stage takes three hits on the core. Then it powers down and rolls back along its rail: the way to the socket
+// is open (`open`). Winning is not breaking it: it is plugging the tube in (power.js).
+//
+// The hero's side (guard, parry window, charge, punch, hits, the tube going out) is the same as combat.js.
+//
+//   const boss = createBoss({ grid, hero, ctl, dash, ps, seed, walk, demo, rail: { x0, x1, y }, floor, ceil, wake, stage, lights })
+//   each tick: boss.step(dt, input, cam, physics) · if (boss.restart) reset · render: boss.draw(r), boss.lights(r)
+//   boss.locked (the exits shut) · boss.open (beaten) · boss.stage (1..3 while fighting, 4 = down)
+import { liveStyle, hexToLinear, hash2, defineEmitters, Z } from './engine/pixelcore.js';
+import { NEON } from './art.js';
+import { SHELL, LEGS, TUBE, ATTACK } from './hero.js';
+import { sound } from './sound.js';
+import { say } from './speech.js';
+
+const PINK = NEON.pink, VIOLET = NEON.violet, AMBER = NEON.amber, CYAN = NEON.cyan;
+const PINK_LIGHT = hexToLinear(PINK[2]), GREEN_LIGHT = hexToLinear(TUBE[1]), VIOLET_LIGHT = hexToLinear(VIOLET[2]), CYAN_LIGHT = hexToLinear(CYAN[2]);
+/** the hero's side, as combat.js */
+const G = { PARRY: 18, DRAIN: 1 / 240, BLOCK: 0.34, REGEN: 1 / 150, BROKEN: 90 };
+const HERO_HITS = 3, OUT_T = 80, CORE_HP = 3;
+/** ticks: waking, a stage's change, the aim (and its still part), the burst's beat, the claw raised, its drop,
+ *  stuck (missed), sagged (guarded), a flinch */
+const T = { WAKE: 170, SHIFT: 110, AIM: 50, HOLD: 16, BEAT: 30, RAISE: 40, DROP: 10, STUCK: 70, SAG: 170, FLINCH: 30, COOL: 50 };
+/** px/s: the trolley, a bolt, a thrown-back bolt, the current on the floor */
+const V = { RAIL: 70, BOLT: 190, BOLT3: 215, BACK: 300, CURRENT: 120 };
+/** the body: half width and half height (scene px); the core's radius */
+const BW = 34, BH = 20, CORE = 8;
+/** the stages already reached this run: a restart (the tube went out) starts again at the stage it was in */
+let reached = 0;
+/** the wake-up was seen this run */
+let woken = false;
+
+/**
+ * @param {{ grid: any, hero: any, ctl: any, dash: any, ps: any, seed: number, walk?: number, demo?: boolean,
+ *   rail: { x0: number, x1: number, y: number }, floor: number, ceil: number, wake: number,
+ *   lights: (on: boolean) => void }} o
+ *   rail: where the trolley runs (scene px) · wake: the hero past this x wakes it · lights: the room's lamps on/off
+ */
+export function createBoss(o) {
+  const { grid, hero, ctl, dash, ps, seed } = o, act = hero.act, A = ctl.anim, walk = o.walk ?? 64;
+  const EM = defineEmitters(ps, { sparks: { colors: [0xffffff, CYAN[3], VIOLET[3]] }, greens: { preset: 'sparks', colors: [0xffffff, TUBE[2], TUBE[1]] }, violet: { preset: 'sparks', colors: [0xffffff, VIOLET[3], VIOLET[2]] } });
+  const S_BODY = liveStyle({ z: Z.HERO + 0.006, occ: 0, emis: 0, emisGI: null, outline: null, shade: 'flat' });
+  const S_GLOW = liveStyle({ z: Z.HERO + 0.005, occ: 0, emis: 115, emisGI: 0, outline: null, shade: 'flat' });
+  const L = {
+    core: { x: 0, y: 0, color: VIOLET_LIGHT, intensity: 0.5, radius: 46, kind: 'point', soft: true, name: 'boss-core' },
+    lens: { x: 0, y: 0, color: PINK_LIGHT, intensity: 0.35, radius: 26, kind: 'point', soft: true, name: 'boss-lens' },
+    flash: { x: 0, y: 0, color: PINK_LIGHT, intensity: 0.9, radius: 46, kind: 'point', soft: true, name: 'boss-flash' },
+    bolt: { x: 0, y: 0, color: PINK_LIGHT, intensity: 0.5, radius: 22, kind: 'point', soft: true, name: 'boss-bolt' },
+    zap: { x: 0, y: 0, color: CYAN_LIGHT, intensity: 0.5, radius: 26, kind: 'point', soft: true, name: 'boss-current' },
+  };
+  const NONE = { down: () => false, pressed: () => false, buffered: () => false, consume: () => {}, axisX: () => 0, axisY: () => 0, actions: [] };
+  const HOME = o.ceil + 74, LOW = o.floor - BH - 8;
+  /** the lens, scene px: under the body's front */
+  const lensAt = () => [b.x + b.dir * 6, b.y + BH + 3];
+  /** the tube while guarding (combat.js) */
+  const tubeAt = () => [A.x + A.facing * 8, A.y - 15];
+  /** something from side `from` (+1 = the right) meets the guard: the guard faces it */
+  const guards = (/** @type {number} */ from) => act.guard && act.out === 0 && act.hurt === 0 && from === (A.facing < 0 ? -1 : 1);
+
+  /** @type {any} */
+  const b = { x: 0, y: 0, dir: -1, hp: CORE_HP, stage: 0, state: 'sleep', t: 0, cd: 0, shots: 0, aimX: 0, aimY: 0, flinch: 0,
+    claw: { x: 0, y: 0, tx: 0 }, fronts: /** @type {any[]} */ ([]), rnd: 0, aimT: T.AIM, holdT: T.HOLD, goal: 0 };
+
+  const f = {
+    locked: false, restart: false, open: false, hits: 0, freeze: 0, flash: 0, cool: 0, reflects: 0,
+    /** @type {any[]} */ bolts: [],
+    get stage() { return b.stage; },
+    get boss() { return b; },
+    reset() {
+      b.x = o.rail.x1; b.dir = -1; b.flinch = 0; b.fronts = []; b.shots = 0; b.cd = 0; b.t = 0;
+      b.hp = CORE_HP;
+      // after the tube went out it waits on its rail, awake, for the hero to come back in, then goes on with the stage
+      // it was in (b.resume); beaten, it hangs dark at the far end
+      if (reached >= 4) { b.stage = 4; b.state = 'down'; b.y = o.ceil + 34; b.x = o.rail.x0; }
+      else { b.stage = 0; b.state = 'sleep'; b.y = reached > 0 ? HOME : o.ceil + 34; b.resume = reached; }
+      b.claw.x = b.x - 30; b.claw.y = b.y + 32;
+      f.bolts = []; f.hits = 0; f.freeze = 0; f.flash = 0; f.cool = 0; f.restart = false; f.reflects = 0;
+      f.open = b.stage >= 4; f.locked = b.stage >= 1 && b.stage < 4 && !o.demo;
+      act.energy = 1; act.broken = 0; act.guardT = 0;
+      if (!dash.k) ctl.feel.RUN_MAX = walk;
+      o.lights(true);
+    },
+    /** @param {number} dt @param {any} input @param {any} cam @param {(inp: any) => void} physics */
+    step(dt, input, cam, physics) {
+      const can = (/** @type {string} */ a) => !input.actions || input.actions.includes(a);
+      if (act.out > 0) { act.out++; if (act.out >= OUT_T) f.restart = true; }
+      if (act.hurt > 0) act.hurt--;
+      if (act.inv > 0) act.inv--;
+      if (act.attack > 0) act.attack--;
+      if (act.glint > 0) act.glint--;
+      if (act.broken > 0) act.broken--;
+      if (f.cool > 0) f.cool--;
+      const waking = b.state === 'wake' && !o.demo;
+      const free = act.out === 0 && act.hurt === 0 && !waking;
+      if (free && act.attack === 0 && f.cool === 0 && can('attack') && input.pressed('attack')) { act.attack = ATTACK; f.cool = ATTACK + 6; b.struck = false; sound.play('punch', A.x, A.y); }
+      act.guard = free && act.attack === 0 && act.broken === 0 && A.grounded && can('down') && input.down('down');
+      act.guardT = act.guard ? act.guardT + 1 : 0;
+      if (act.guardT === 1 && !f.open) sound.play('guard', A.x, A.y);
+      act.energy = act.guard && !f.open ? act.energy - G.DRAIN : Math.min(1, act.energy + G.REGEN);
+      if (act.guard && act.energy <= 0) breakGuard();
+      if (!dash.k) ctl.feel.RUN_MAX = act.guard ? Math.round(walk * 0.3) : walk;
+      if (f.freeze > 0) { f.freeze--; return; }
+      physics(free ? input : NONE);
+      if (act.out > 0) return;
+      boss(dt, cam);
+      bolts(dt);
+      currents(dt);
+      if (f.flash > 0) f.flash--;
+      f.locked = !o.demo && b.stage >= 1 && b.stage < 4;
+      if (b.stage >= 1 && b.stage < 4) sound.loop('boss-rail', 'boss_rail', b.x, o.rail.y);
+    },
+    /** @param {any} r */
+    draw(r) { drawBoss(r.batch); drawBolts(r.batch); drawCurrents(r.batch); },
+    /** @param {any} r */
+    lights(r) {
+      const down = b.stage >= 4, asleep = b.stage === 0;
+      if (!down) {
+        L.core.x = b.x; L.core.y = b.y; L.core.intensity = asleep ? 0.12 : b.stage === 3 ? 0.18 : b.flinch > 0 ? 0.9 : 0.45; r.addLight(L.core);
+        if (!asleep) { const [lx, ly] = lensAt(); L.lens.x = b.aimX; L.lens.y = b.aimY - 4; L.lens.intensity = b.state === 'aim' || b.state === 'burst' ? 0.45 : 0.25; r.addLight(L.lens); void lx; void ly; }
+      }
+      for (const q of f.bolts) { L.bolt.x = Math.round(q.x); L.bolt.y = Math.round(q.y); L.bolt.color = q.back ? GREEN_LIGHT : PINK_LIGHT; r.addLight(L.bolt); }
+      for (const c of b.fronts) for (const s of [-1, 1]) { L.zap.x = Math.round(c.x0 + s * c.d); L.zap.y = o.floor - 2; r.addLight(L.zap); }
+      if (f.flash > 0) { L.flash.intensity = 0.3 + f.flash * 0.12; r.addLight(L.flash); }
+    },
+    stats() { return { stage: b.stage, bstate: b.state, hp: b.hp, bx: Math.round(b.x), by: Math.round(b.y), hits: f.hits, guard: !!act.guard, energy: act.energy.toFixed(2), reflects: f.reflects, bolts: f.bolts.length, fronts: b.fronts.length, open: f.open, locked: f.locked }; },
+  };
+
+  const spark = (/** @type {number} */ x, /** @type {number} */ y, /** @type {number} */ n, /** @type {any} */ em, /** @type {any} */ color) => { ps.burst(em, Math.round(x), Math.round(y), n); L.flash.x = x; L.flash.y = y; L.flash.color = color; f.flash = 7; };
+  const hurt = (/** @type {number} */ dir) => {
+    if (o.demo || act.inv > 0 || act.out > 0) return;
+    f.hits++;
+    act.hurt = 22; act.inv = 70; act.attack = 0; act.guard = false;
+    ctl.vx = dir * 140; ctl.vy = -120;
+    f.freeze = 6;
+    spark(A.x, A.y - 14, 9, EM.sparks, PINK_LIGHT);
+    sound.play('hurt', A.x, A.y);
+    if (f.hits >= HERO_HITS) { act.out = 1; sound.play('tube_out', A.x, A.y); }
+  };
+  const breakGuard = () => {
+    act.energy = 0; act.broken = G.BROKEN; act.guard = false; act.guardT = 0;
+    sound.play('guard_break', A.x, A.y);
+    const [tx, ty] = tubeAt(); ps.burst(EM.greens, Math.round(tx), Math.round(ty), 5);
+  };
+  const blocked = (/** @type {boolean} */ parry) => {
+    if (parry) { act.energy = Math.min(1, act.energy + 0.1); return; }
+    act.energy -= G.BLOCK;
+    if (act.energy <= 0) breakGuard();
+  };
+  /** the core is hit (a bolt thrown back, a punch) */
+  const coreHit = (/** @type {number} */ dir) => {
+    b.hp--; b.flinch = T.FLINCH; f.freeze = 6;
+    spark(b.x, b.y, 14, EM.violet, VIOLET_LIGHT);
+    sound.play('boss_hit', b.x, b.y);
+    b.x += dir * 6;
+    if (b.hp <= 0) { b.state = 'shift'; b.t = 0; f.bolts = []; b.fronts = []; sound.play('boss_cut', b.x, b.y); }
+  };
+  /** the next pseudo-random number of this fight (seeded) */
+  const rnd = () => hash2(++b.rnd, 7, seed);
+  const toward = (/** @type {number} */ gx, /** @type {number} */ gy, /** @type {number} */ v, /** @type {number} */ dt) => {
+    gx = Math.max(o.rail.x0, Math.min(o.rail.x1, gx));
+    const ex = gx - b.x, ey = gy - b.y, e = Math.hypot(ex, ey);
+    if (e > 1) { b.x += (ex / e) * Math.min(e, v * dt); b.y += (ey / e) * Math.min(e, v * dt); }
+    return e;
+  };
+  const fire = (/** @type {number} */ v) => {
+    const [sx, sy] = lensAt(), ex = b.aimX - sx, ey = b.aimY - sy, e = Math.hypot(ex, ey) || 1;
+    f.bolts.push({ x: sx, y: sy, vx: (ex / e) * v, vy: (ey / e) * v, back: false, t: 0 });
+    sound.play('laser_fire', b.x, b.y);
+  };
+  const lock = () => { b.aimX = A.x; b.aimY = A.y - 12; };
+
+  /** one tick of the machine @param {number} dt @param {any} cam */
+  const boss = (dt, cam) => {
+    b.t++;
+    if (b.flinch > 0) b.flinch--;
+    const bob = Math.round(Math.sin(b.t / 22) * 2), hx = A.x;
+    b.dir = hx < b.x ? -1 : 1;
+    // the resting claw hangs from its shoulder; the striking one is set by the claw states
+    const rest = () => { b.claw.x = b.x + b.dir * 38; b.claw.y = b.y + 40; };
+    switch (b.state) {
+      case 'sleep':   // folded up under the rail, the core dim; the hero walking past wakes it
+        rest(); b.aimX = b.x; b.aimY = o.floor;
+        if (A.x > o.wake && b.resume > 0) { b.state = 'wake'; b.t = T.WAKE - 30; sound.play('drone_alert', b.x, b.y); }
+        else if (A.x > o.wake) {
+          b.state = 'wake'; b.t = 0; sound.play('boss_wake', b.x, b.y);
+          if (!woken) say('비인가 광원. 차단.', { sfx: 'speaker', hold: 2.2 });
+          woken = true;
+          if (cam && cam.addTrauma) cam.addTrauma(0.25);
+        }
+        break;
+      case 'wake':    // it drops to its height, the lens comes on, then stage 1
+        toward(b.x, HOME, 40, dt); rest(); lock();
+        if (b.t >= (o.demo ? 20 : T.WAKE)) {
+          b.stage = Math.max(1, b.resume || 0); reached = b.stage; b.state = 'move'; b.t = 0; b.cd = 30; b.hp = CORE_HP;
+          if (b.stage === 3) { o.lights(false); sound.play('boss_cut', b.x, b.y); }
+        }
+        break;
+      case 'shift': { // three hits: it shudders, the next stage begins (stage 3 cuts the lights)
+        rest();
+        if (b.t % 6 === 0) ps.burst(EM.violet, Math.round(b.x + (rnd() - 0.5) * 40), Math.round(b.y + (rnd() - 0.5) * 20), 3);
+        toward(b.x, HOME, 30, dt);
+        if (b.t >= T.SHIFT) {
+          b.stage++; b.hp = CORE_HP; b.t = 0; b.cd = 40; b.fronts = [];
+          if (b.stage >= 4) { b.state = 'down'; reached = 4; f.open = true; sound.play('boss_down', b.x, b.y); sound.stop('boss-rail'); o.lights(true); }
+          else { reached = b.stage; b.state = 'move'; if (b.stage === 3) { o.lights(false); sound.play('boss_cut', b.x, b.y); } }
+        }
+        break;
+      }
+      case 'down':    // powered down: it rolls back along its rail to the far end and hangs there, dark
+        toward(o.rail.x0, o.ceil + 34, 24, dt); b.claw.x = b.x + 18; b.claw.y = b.y + 40; b.aimX = b.x; b.aimY = o.floor;
+        break;
+      case 'move': {  // along the rail: stage 1 keeps its distance, 2 rides over the hero, 3 moves erratically
+        rest();
+        if (b.stage === 1) toward(hx + (hx < (o.rail.x0 + o.rail.x1) / 2 ? 1 : -1) * 90, HOME + bob, V.RAIL, dt);
+        else if (b.stage === 2) toward(hx, HOME + bob, V.RAIL * 1.1, dt);
+        else { if (b.t % 70 === 1) b.goal = o.rail.x0 + rnd() * (o.rail.x1 - o.rail.x0); toward(b.goal, HOME + bob, V.RAIL * 1.3, dt); }
+        if (b.stage !== 3) lock(); else { b.aimX = b.x + b.dir * 10; b.aimY = o.floor; }
+        if (b.cd > 0) b.cd--;
+        else if (b.stage === 2) { b.state = 'raise'; b.t = 0; sound.play('drone_alert', b.x, b.y); }
+        else { b.state = 'aim'; b.t = 0; b.aimT = b.stage === 3 ? 34 + Math.floor(rnd() * 46) : T.AIM; b.holdT = b.stage === 3 ? 8 + Math.floor(rnd() * 18) : T.HOLD; sound.play('laser_charge', b.x, b.y); }
+        break;
+      }
+      case 'aim':     // the beam solid on the hero; for the last HOLD ticks it holds still
+        rest();
+        if (b.t === b.aimT - b.holdT) sound.play('laser_lock', b.x, b.y);
+        if (b.t < b.aimT - b.holdT) lock();
+        if (b.t >= b.aimT) {
+          fire(b.stage === 3 ? V.BOLT3 : V.BOLT);
+          if (b.stage === 1) { b.state = 'burst'; b.t = 0; b.shots = 1; } else { b.state = 'move'; b.t = 0; b.cd = T.COOL + Math.floor(rnd() * 30); }
+        }
+        break;
+      case 'burst':   // stage 1: two more on the same beat, each re-aimed just before it goes
+        rest();
+        if (b.t < T.BEAT - 10) lock();
+        if (b.t === T.BEAT - 10) sound.play('laser_lock', b.x, b.y);
+        if (b.t >= T.BEAT) { fire(V.BOLT); b.shots++; b.t = 0; if (b.shots >= 3) { b.state = 'move'; b.cd = T.COOL + 30; } }
+        break;
+      case 'raise': { // stage 2: the claw lifts over the hero and shakes; where the hero is at the end is where it lands
+        toward(hx, HOME + bob, V.RAIL * 0.8, dt);
+        b.claw.tx = A.x; b.claw.x = A.x; b.claw.y = b.y + 6 - Math.min(10, b.t >> 2) + ((b.t >> 1) & 1);
+        b.aimX = A.x; b.aimY = o.floor;
+        if (b.t >= T.RAISE) { b.state = 'drop'; b.t = 0; }
+        break;
+      }
+      case 'drop': {  // it comes down
+        const y0 = b.y - 4, k = Math.min(1, b.t / T.DROP);
+        b.claw.y = Math.round(y0 + (o.floor - 4 - y0) * k * k);
+        if (b.t >= T.DROP) {
+          sound.play('boss_slam', b.claw.x, o.floor);
+          if (cam && cam.addTrauma) cam.addTrauma(0.45);
+          spark(b.claw.x, o.floor - 2, 10, EM.sparks, CYAN_LIGHT);
+          const under = Math.abs(A.x - b.claw.x) < 14 && A.y > o.floor - 30;
+          if (under && act.guard && act.out === 0) {
+            const parry = act.guardT <= G.PARRY;
+            blocked(parry); act.glint = 10; f.reflects += parry ? 1 : 0;
+            sound.play(parry ? 'reflect' : 'block', A.x, A.y);
+            spark(A.x, A.y - 16, 8, EM.greens, GREEN_LIGHT);
+            if (parry) { b.state = 'sag'; b.t = 0; } else { b.state = 'stuck'; b.t = 0; }
+          } else {
+            if (under) hurt(A.x < b.claw.x ? -1 : 1);
+            b.fronts.push({ x0: b.claw.x, d: 6, t: 0 });   // the current runs out both ways
+            sound.play('boss_zap', b.claw.x, o.floor);
+            b.state = 'stuck'; b.t = 0;
+          }
+        }
+        break;
+      }
+      case 'stuck':   // the claw stuck a moment, then it pulls it out
+        if (b.t >= T.STUCK) { b.state = 'move'; b.t = 0; b.cd = T.COOL; }
+        break;
+      case 'sag': {   // guarded at the right moment: the claw is wedged and the body sags to the floor: punch the core
+        toward(b.claw.x - b.dir * 26, b.t < T.SAG - 30 ? LOW : HOME, b.t < T.SAG - 30 ? 120 : 60, dt);
+        b.dir = A.x < b.x ? -1 : 1;
+        if (b.t >= T.SAG) { b.state = 'move'; b.t = 0; b.cd = T.COOL; }
+        break;
+      }
+    }
+    // the punch on the core: the fist's box in its out ticks, once per punch, only while it sags low
+    const p = ATTACK - act.attack;
+    if (act.attack > 0 && p >= 3 && p < 9 && !b.struck && b.stage === 2 && b.state === 'sag') {
+      const fx = A.x + A.facing * 12, fy = A.y - 15;
+      if (Math.abs(fx - b.x) < BW && Math.abs(fy - b.y) < BH + 6) { b.struck = true; coreHit(A.facing); }
+    }
+  };
+
+  /** the bolts in flight */
+  const bolts = (/** @type {number} */ dt) => {
+    f.bolts = f.bolts.filter((q) => {
+      q.t++;
+      if (q.back) { const e = Math.hypot(b.x - q.x, b.y - q.y) || 1; q.vx = ((b.x - q.x) / e) * V.BACK; q.vy = ((b.y - q.y) / e) * V.BACK; }   // it finds the core
+      q.x += q.vx * dt; q.y += q.vy * dt;
+      const tx = q.x >> 3, ty = q.y >> 3;
+      if (q.t > 200 || (tx >= 0 && ty >= 0 && tx < grid.w && ty < grid.h && grid.kinds[ty * grid.w + tx] === 1)) { ps.burst(q.back ? EM.greens : EM.sparks, Math.round(q.x), Math.round(q.y), 4); return false; }
+      if (q.back) {
+        if (Math.abs(q.x - b.x) < CORE + 6 && Math.abs(q.y - b.y) < CORE + 6) { coreHit(q.vx > 0 ? 1 : -1); return false; }
+        return true;
+      }
+      const [gx, gy] = tubeAt(), from = q.vx > 0 ? -1 : 1;
+      if (guards(from) && Math.abs(q.x - gx) < 7 && Math.abs(q.y - gy) < 12) {
+        if (act.guardT > G.PARRY) {   // held too long: only blocked
+          ctl.vx = -from * 60; act.glint = 3; f.freeze = 2;
+          ps.burst(EM.sparks, Math.round(gx), Math.round(gy), 5);
+          sound.play('block', gx, gy);
+          blocked(false);
+          return false;
+        }
+        blocked(true);
+        q.back = true; q.t = 0; act.glint = 10; f.freeze = 4; f.reflects++;
+        sound.play('reflect', gx, gy);
+        ctl.vx = -from * 40;
+        spark(gx, gy, 8, EM.greens, GREEN_LIGHT);
+        return true;
+      }
+      if (Math.abs(q.x - A.x) < 5 && q.y > A.y - 22 && q.y < A.y) { hurt(q.vx > 0 ? 1 : -1); return false; }
+      return true;
+    });
+  };
+
+  /** the current running out along the wet floor from a slam: jump it */
+  const currents = (/** @type {number} */ dt) => {
+    b.fronts = b.fronts.filter((c) => {
+      c.t++; c.d += V.CURRENT * dt;
+      if (c.t % 12 === 0) sound.play('boss_zap', c.x0, o.floor, 0.5);
+      for (const s of [-1, 1]) if (A.grounded && Math.abs(A.x - (c.x0 + s * c.d)) < 5) hurt(s);
+      return c.t < 90;
+    });
+  };
+
+  /** the machine, scene px @param {any} B */
+  const drawBoss = (B) => {
+    const dark = b.stage === 0 || b.stage >= 4, shake = b.state === 'shift' ? ((b.t >> 1) & 1 ? 1 : -1) : b.flinch > 0 ? ((b.flinch >> 1) & 1 ? 1 : -1) : 0;
+    const x = Math.round(b.x) + shake, y = Math.round(b.y), ry = o.rail.y;
+    B.style(S_BODY);
+    // the rail under the ceiling, its hangers
+    B.rect(o.rail.x0 - 40, ry, o.rail.x1 - o.rail.x0 + 80, 3, SHELL[2]); B.rect(o.rail.x0 - 40, ry + 3, o.rail.x1 - o.rail.x0 + 80, 1, SHELL[0]);
+    for (let hxp = o.rail.x0 - 30; hxp < o.rail.x1 + 40; hxp += 56) B.rect(hxp, o.ceil, 2, ry - o.ceil, SHELL[1]);
+    // the trolley on the rail, its wheels, and the neck down to the body
+    B.rect(x - 14, ry - 4, 28, 4, SHELL[1]); B.rect(x - 14, ry - 5, 28, 1, SHELL[3]);
+    for (const wx of [-10, 6]) B.rect(x + wx, ry - 1, 4, 3, LEGS[1]);
+    B.rect(x - 4, ry + 4, 8, Math.max(0, y - BH - ry - 4), SHELL[1]); B.rect(x - 4, ry + 4, 2, Math.max(0, y - BH - ry - 4), SHELL[2]);
+    for (let ny = ry + 10; ny < y - BH - 2; ny += 9) B.rect(x - 5, ny, 10, 2, SHELL[0]);   // the neck's sleeves
+    // the body: a heavy box with chamfered corners, lit on top, hazard stripes along its foot, vents
+    const x0 = x - BW, y0 = y - BH, w = BW * 2, h = BH * 2;
+    B.rect(x0 + 3, y0, w - 6, h, SHELL[2]); B.rect(x0, y0 + 3, w, h - 6, SHELL[2]);
+    B.rect(x0 + 3, y0, w - 6, 2, SHELL[3]); B.rect(x0, y0 + h - 4, w, 1, SHELL[0]);
+    B.rect(x0 + 1, y0 + 3, 1, h - 6, SHELL[3]); B.rect(x0 + w - 2, y0 + 3, 1, h - 6, SHELL[0]);
+    for (let k = 0; k < w - 6; k += 6) B.rect(x0 + 3 + k, y0 + h - 3, 3, 3, AMBER[1]);
+    for (let k = 0; k < 3; k++) { B.rect(x0 + 5, y0 + 6 + k * 3, 9, 1, SHELL[0]); B.rect(x0 + w - 14, y0 + 6 + k * 3, 9, 1, SHELL[0]); }
+    B.rect(x - CORE - 2, y - CORE - 2, CORE * 2 + 4, CORE * 2 + 4, SHELL[0]);   // the core's socket
+    // the arms: shoulder, elbow, claw (three prongs); the resting one hangs, the striking one reaches
+    for (const side of [-1, 1]) {
+      const sx = x + side * (BW - 3), sy = y - 4;
+      const striking = side === b.dir && (b.state === 'raise' || b.state === 'drop' || b.state === 'stuck' || b.state === 'sag');
+      const cx = striking ? Math.round(b.claw.x) : b.stage >= 4 ? x + side * (BW - 2) : x + side * (BW + 6), cy = striking ? Math.round(b.claw.y) : b.stage >= 4 ? y + 52 : y + 38;
+      const ex = Math.round((sx + cx) / 2) + side * 8, ey = Math.round((sy + cy) / 2) - (striking ? 6 : 0);
+      limb(B, sx, sy, ex, ey); limb(B, ex, ey, cx, cy);
+      B.rect(ex - 2, ey - 2, 5, 5, SHELL[3]);
+      B.rect(cx - 7, cy - 3, 15, 4, SHELL[2]); B.rect(cx - 7, cy - 3, 15, 1, SHELL[3]);
+      for (const px of [-7, -1, 5]) { B.rect(cx + px, cy + 1, 3, 6, LEGS[2]); B.rect(cx + px + (px < 0 ? 0 : 1), cy + 7, 2, 2, LEGS[1]); }
+    }
+    // the glowing parts: the core, the lens and its beam
+    B.style(S_GLOW);
+    S_GLOW.emis = dark ? 20 : b.stage === 3 ? 60 : b.flinch > 0 ? 130 : 105;
+    const coreC = dark ? VIOLET[0] : b.flinch > 0 && b.flinch & 2 ? 0xffffff : VIOLET[2];
+    B.rect(x - CORE, y - CORE + 2, CORE * 2, CORE * 2 - 4, coreC); B.rect(x - CORE + 2, y - CORE, CORE * 2 - 4, CORE * 2, coreC);
+    if (!dark) B.rect(x - 2, y - 2, 3, 3, VIOLET[3]);
+    for (let k = 0; k < b.hp && !dark; k++) B.rect(x - 6 + k * 5, y - BH + 3, 3, 2, VIOLET[3]);   // its charge, three pips
+    if (b.stage === 0) return;
+    const [lx, ly] = lensAt(), aiming = b.state === 'aim' || b.state === 'burst';
+    S_GLOW.emis = dark ? 0 : 118; B.style(S_GLOW);
+    B.rect(lx - 2, ly - 1, 5, 2, dark ? 0x1a1a22 : PINK[3]);
+    if (dark) return;
+    // the beam: dotted while it moves, solid while it aims, blinking faster in its still part
+    const still = b.state === 'aim' ? b.t >= b.aimT - b.holdT : b.state === 'burst' && b.t >= T.BEAT - 10;
+    const blinkOn = !aiming || ((b.t >> (still ? 1 : 2)) & 1) === 0;
+    if (!blinkOn) return;
+    const ex2 = b.aimX - lx, ey2 = b.aimY - ly, n = Math.max(1, Math.round(Math.hypot(ex2, ey2)));
+    S_GLOW.emis = aiming ? 92 : 48; B.style(S_GLOW);
+    const step = aiming ? 1 : 3;
+    for (let i = 3; i < n; i += step) B.rect(Math.round(lx + (ex2 * i) / n), Math.round(ly + (ey2 * i) / n), 1, 1, aiming ? PINK[2] : PINK[1]);
+  };
+  /** an arm segment, 4 px thick @param {any} B */
+  const limb = (B, /** @type {number} */ x0, /** @type {number} */ y0, /** @type {number} */ x1, /** @type {number} */ y1) => {
+    const n = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
+    for (let i = 0; i <= n; i += 1) { const px = Math.round(x0 + ((x1 - x0) * i) / n), py = Math.round(y0 + ((y1 - y0) * i) / n); B.rect(px - 2, py - 1, 4, 3, SHELL[1]); B.rect(px - 2, py - 1, 4, 1, SHELL[2]); }
+  };
+  /** bolts as combat.js draws them @param {any} B */
+  const drawBolts = (B) => {
+    S_GLOW.emis = 125; B.style(S_GLOW);
+    for (const q of f.bolts) {
+      const v = Math.hypot(q.vx, q.vy) || 1, ux = q.vx / v, uy = q.vy / v, C = q.back ? TUBE : PINK;
+      for (let i = 0; i < 10; i++) { const x = Math.round(q.x - ux * i), y = Math.round(q.y - uy * i), w = i < 3 ? 3 : 2; B.rect(x - 1, y - 1, w, w, i === 0 ? 0xffffff : i < 4 ? C[C.length - 1] : C[C.length - 2]); }
+    }
+  };
+  /** the current: a crackling zigzag at each front @param {any} B */
+  const drawCurrents = (B) => {
+    S_GLOW.emis = 120; B.style(S_GLOW);
+    for (const c of b.fronts) for (const s of [-1, 1]) {
+      const fx = Math.round(c.x0 + s * c.d);
+      for (let i = 0; i < 10; i++) { const zx = fx - s * i, zy = o.floor - 1 - ((i + c.t) % 3 === 0 ? 3 : (i + c.t) % 3 === 1 ? 1 : 2); B.rect(zx, zy, 1, 1, i < 3 ? 0xffffff : CYAN[2]); }
+      B.rect(fx - s * 2, o.floor - 1, 3, 1, CYAN[3]);
+    }
+  };
+
+  f.reset();
+  return f;
+}
+
+/** forget the boss's progress (a new run from the title) */
+export function resetBossRun() { reached = 0; woken = false; }
